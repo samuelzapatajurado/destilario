@@ -151,7 +151,9 @@ foreach ($carpeta in @($desktop, $inicio)) {
 }
 
 # ----------------------------------------------------------------------
-#  4. Repuntar accesos anclados (barra de tareas y menú Inicio)
+#  4. Repuntar accesos anclados (barra de tareas y menú Inicio) IN-PLACE.
+#     IMPORTANTE: nunca borrar ni renombrar el archivo .lnk dentro de
+#     User Pinned\TaskBar, porque Windows 11 lo desancla automáticamente.
 # ----------------------------------------------------------------------
 $anclados   = Join-Path $env:APPDATA 'Microsoft\Internet Explorer\Quick Launch\User Pinned'
 $repuntados = 0
@@ -160,11 +162,7 @@ if (Test-Path $anclados) {
     foreach ($f in Get-ChildItem $anclados -Recurse -Filter *.lnk) {
         $a = $ws.CreateShortcut($f.FullName)
         if ($a.Arguments -notlike '*MinerU_App.pyw*' -and $a.Arguments -notlike '*Destilario.pyw*') { continue }
-        $nuevoLnk = Join-Path $f.DirectoryName 'Destilario.lnk'
-        [AccesoDestilario]::Crear($nuevoLnk, $pw, $args_, $appdir, $icono, $desc, $idApp)
-        if ($f.FullName -ne $nuevoLnk -and (Test-Path $f.FullName)) {
-            Remove-Item $f.FullName -Force -ErrorAction SilentlyContinue
-        }
+        [AccesoDestilario]::Crear($f.FullName, $pw, $args_, $appdir, $icono, $desc, $idApp)
         $repuntados++
     }
 }
