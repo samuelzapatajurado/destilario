@@ -1,0 +1,21 @@
+Destilario
+Copyright 2026 Samuel Zapata Jurado
+
+Este producto incluye software desarrollado por Samuel Zapata Jurado
+(https://menteconciencia.com).
+
+Atribuciones de componentes externos:
+
+- MinerU (OpenDataLab / MinerU Team): motor de conversión de documentos
+  invocado por Destilario en un subproceso aislado. MinerU se distribuye bajo
+  la "MinerU Open Source License" (basada en Apache License 2.0 con términos
+  adicionales). Destilario es un proyecto independiente y no está afiliado ni
+  respaldado oficialmente por OpenDataLab ni MinerU Team.
+  Sitio del proyecto: https://github.com/opendatalab/MinerU
+
+- Newsreader (Production Type): tipografía editorial incluida localmente en
+  formato .woff2 bajo licencia SIL Open Font License 1.1 (ver
+  destilario/ui_web/assets/fonts/OFL.txt).
+
+El listado completo de dependencias de terceros y sus textos de licencia se
+encuentra en THIRD_PARTY_LICENSES.md y en la carpeta licencias/.

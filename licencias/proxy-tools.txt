@@ -1,0 +1,4 @@
+Paquete: proxy-tools (0.1.0)
+Licencia declarada en metadatos: MIT
+Referencia del proyecto: http://github.com/jtushman/proxy_tools
+Nota: el paquete distribuido en PyPI no incluye un archivo LICENSE separado en dist-info.

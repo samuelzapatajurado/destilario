@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "destilario"
+version = "1.0.0"
+description = "Aplicación de escritorio 100 % local para destilar documentos a Markdown preparado para IA y Obsidian, buscar pasajes con citas APA y verificar citas textuales."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11,<3.14"
+authors = [
+    { name = "Samuel Zapata Jurado", email = "samuel.zapata@uniminuto.edu.co" },
+]
+keywords = [
+    "markdown",
+    "pdf",
+    "academic-writing",
+    "apa-citations",
+    "citation-verification",
+    "obsidian",
+    "zotero",
+    "local-ai",
+    "mineru",
+]
+dependencies = [
+    "pywebview>=6.0.0",
+    "pillow>=10.0.0",
+    "pypdf>=4.0.0",
+    "pypdfium2>=4.0.0",
+    "reportlab>=4.0.0",
+]
+
+[project.optional-dependencies]
+motor = [
+    "mineru[full]==4.4.6",
+]
+
+[project.scripts]
+destilario = "destilario.ui_web.app:main"
+destilario-cli = "convertir:main"
+
+[tool.setuptools]
+py-modules = ["convertir"]
+packages = ["destilario", "destilario.ui_web"]
+
+[tool.setuptools.package-data]
+"destilario.ui_web" = ["assets/*", "assets/fonts/*"]

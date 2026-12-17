@@ -1,0 +1,71 @@
+# Destilario
+
+**Destila documentos académicos en conocimiento citable, 100 % en local.**
+
+Destilario es una aplicación de escritorio gratuita y de código abierto (Apache 2.0) para Windows 10 y 11 que convierte documentos complejos (PDF, Word, PowerPoint, Excel e imágenes) en Markdown limpio listo para IA y Obsidian, indexa toda tu biblioteca de lecturas con citas APA exactas y verifica las citas textuales de tus escritos contra tus propias fuentes.
+
+Ningún documento sale de tu computador. No requiere cuentas, suscripciones ni conexión a internet después de descargar los modelos del motor.
+
+---
+
+## Qué hace Destilario
+
+1. **Convertir (destilar a Markdown listo para IA y Obsidian)**
+   - Convierte PDF, DOCX, PPTX, XLSX e imágenes mediante el motor aislado **MinerU 4** (acelerado por GPU NVIDIA con respaldo automático por CPU).
+   - Permite convertir **solo un rango de páginas** de un libro conservando la numeración real del libro.
+   - Divide libros largos (80 páginas o más) por tramos automáticamente para no agotar la memoria del equipo ni de la tarjeta gráfica.
+   - Prepara el Markdown con marcas de página impresa (`<!-- p. 11 del PDF; p. 387 impresa -->`), recupera notas al pie, limpia portadas de editoriales y encabezados repetidos, nombra las figuras de forma legible y completa autores, año y revista desde **Zotero** (leyendo una copia sin tocar tu base) o, solo si lo activas, por DOI en Crossref.
+2. **Biblioteca (buscar pasajes y citar en APA)**
+   - Índice local SQLite FTS5 sobre todo lo convertido (compatible también con las carpetas de [Audiolector](https://github.com/samuelzapatajurado/audiolector)).
+   - Copia el pasaje literal con su cita APA y su página impresa (o avisa claramente si falta el número impreso o el autor/año; **nunca inventa datos**).
+   - Catálogo integrado con filtro **Faltan autor o año**, edición rápida con **Guardar y siguiente**, y gestor de carpetas indexadas.
+3. **Verificar citas**
+   - Analiza escritos en Word (`.docx`), PDF, Markdown o texto plano y compara cada cita textual con la obra correspondiente de tu Biblioteca.
+   - Detecta diferencias palabra por palabra, errores de página, año u obra, citas de segunda mano y citas sin atribución.
+   - Permite completar metadatos faltantes ahí mismo, re-revisar con un clic y copiar o guardar el informe de verificación en Markdown.
+4. **Historial y Ajustes**
+   - Historial agrupado por día (sin duplicar el texto de los documentos), tema claro/oscuro sincronizado con Windows, selección archivo por archivo de lo que se guarda e instancia única nativa (abrir el icono dos veces trae al frente la ventana ya abierta).
+
+---
+
+## Requisitos
+
+- **Sistema operativo:** Windows 10 (1903 o superior) o Windows 11 de 64 bits (con Edge WebView2, incluido en Windows).
+- **GPU (recomendada):** NVIDIA con al menos 8 GB de VRAM para calidad máxima (`advanced`). Sin GPU NVIDIA funciona automáticamente en modo liviano por CPU (`basic`).
+- **Espacio en disco:** ~6 GB para el entorno aislado y modelos + al menos 20 GB libres durante conversiones exigentes.
+
+---
+
+## Instalación en dos pasos
+
+1. **Instalar el motor y la interfaz (una sola vez):**
+   Ejecuta `instalar_motor.bat`. Instala `uv`, crea un entorno aislado de Python 3.12 en `C:\Herramientas\mineru4`, instala MinerU 4.4.6, PyTorch (CUDA si detecta GPU NVIDIA, o CPU) y `pywebview`, y descarga los modelos (~3 GB).
+   *(Para instalar en otra ruta, arrastra la carpeta de destino sobre `instalar_motor.bat`.)*
+2. **Crear los accesos directos:**
+   Ejecuta `instalar_app.bat` (o `Crear acceso directo.bat`). Deja el icono **Destilario** en el Escritorio y el Menú Inicio.
+
+Para uso desde consola también está disponible `convertir.bat` / `convertir.py`.
+
+---
+
+## Privacidad
+
+- Toda la conversión, la indexación (`%APPDATA%\Destilario\biblioteca.db`) y la verificación de citas ocurren localmente.
+- Zotero se lee siempre desde una copia temporal de solo lectura.
+- La consulta de DOI a Crossref viene **apagada por defecto** y, si se enciende, solo envía el identificador DOI, nunca el texto del documento.
+
+---
+
+## Atribución y licencia
+
+- **Destilario** se distribuye bajo licencia **Apache License 2.0** (ver [`LICENSE`](LICENSE) y [`NOTICE`](NOTICE)).
+- **Motor subyacente:** Destilario invoca en un subproceso aislado a [MinerU](https://github.com/opendatalab/MinerU) (OpenDataLab / MinerU Team, *MinerU Open Source License*). Destilario es un proyecto independiente y no redistribuye los pesos de MinerU en este repositorio.
+- El listado completo de dependencias y licencias está en [`THIRD_PARTY_LICENSES.md`](THIRD_PARTY_LICENSES.md) y en [`licencias/`](licencias/).
+
+---
+
+## Cómo citar
+
+> Zapata-Jurado, S. (2026). *Destilario: aplicación de escritorio 100 % local para convertir documentos a Markdown, gestionar una biblioteca citable y verificar citas textuales* (Versión 1.0.0) [Software de computación]. Medellín, Colombia.
+
+Desarrollado por **Samuel Zapata Jurado** (Mente con Ciencia · UNIMINUTO Seccional Bello · Universidad EAFIT).

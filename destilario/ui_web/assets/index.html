@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Destilario</title>
+  <script>
+    (function () {
+      var m = /[#&?]tema=(oscuro|claro)/.exec(location.href);
+      var t = m
+        ? m[1]
+        : window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "oscuro"
+          : "claro";
+      document.documentElement.dataset.theme = t === "oscuro" ? "dark" : "light";
+      try {
+        if (localStorage.getItem("destilario_sidebar_plegada") === "1") {
+          document.documentElement.classList.add("sb-collapsed-init");
+        }
+      } catch (_) {}
+      // Evitar ventanas o pestañas duplicadas en WebView2.
+      window.open = function () { return null; };
+    })();
+  </script>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- Franja de aviso del motor (sin motor o sin GPU) -->
+    <div class="motor-banner oculto" id="motor-banner" role="alert">
+      <div class="motor-banner-body">
+        <span class="ic-wrap" id="motor-banner-ic" aria-hidden="true"></span>
+        <div class="motor-banner-text">
+          <strong id="motor-banner-title"></strong>
+          <span id="motor-banner-desc"></span>
+        </div>
+      </div>
+      <button class="btn btn-sm btn-ghost-warn" id="btn-motor-banner-ver" type="button">Ver estado del motor</button>
+    </div>
+
+    <div class="app-workspace" id="app-workspace">
+      <!-- Barra lateral de navegación plegable -->
+      <aside class="sidebar" id="sidebar" aria-label="Navegación principal">
+        <div class="sidebar-top">
+          <div class="sidebar-brand-row">
+            <div class="sidebar-brand">
+              <span class="sidebar-brand-mark" id="brand-mark" aria-hidden="true"></span>
+              <div class="sidebar-lbl sidebar-brand-text">
+                <div class="sidebar-brand-title">Destilario</div>
+                <div class="sidebar-brand-sub">Conocimiento local</div>
+              </div>
+            </div>
+            <button
+              class="sidebar-toggle"
+              id="btn-sidebar-toggle"
+              type="button"
+              title="Plegar la barra lateral"
+              aria-label="Plegar la barra lateral"
+              aria-expanded="true"
+            ></button>
+          </div>
+
+          <nav class="sidebar-nav" role="tablist" aria-label="Secciones de Destilario">
+            <button class="nav-item active" role="tab" aria-selected="true" data-tab="convertir" id="tab-convertir" type="button" title="Convertir">
+              <span class="nav-item-main">
+                <span class="nav-ic" id="nav-ic-convertir" aria-hidden="true"></span>
+                <span class="sidebar-lbl">Convertir</span>
+              </span>
+              <span class="sidebar-lbl nav-badge oculto" id="badge-convertir"></span>
+            </button>
+            <button class="nav-item" role="tab" aria-selected="false" data-tab="biblioteca" id="tab-biblioteca" type="button" title="Biblioteca">
+              <span class="nav-item-main">
+                <span class="nav-ic" id="nav-ic-biblioteca" aria-hidden="true"></span>
+                <span class="sidebar-lbl">Biblioteca</span>
+              </span>
+              <span class="sidebar-lbl nav-badge oculto" id="badge-biblioteca"></span>
+            </button>
+            <button class="nav-item" role="tab" aria-selected="false" data-tab="verificar" id="tab-verificar" type="button" title="Verificar citas">
+              <span class="nav-item-main">
+                <span class="nav-ic" id="nav-ic-verificar" aria-hidden="true"></span>
+                <span class="sidebar-lbl">Verificar</span>
+              </span>
+            </button>
+            <button class="nav-item" role="tab" aria-selected="false" data-tab="historial" id="tab-historial" type="button" title="Historial">
+              <span class="nav-item-main">
+                <span class="nav-ic" id="nav-ic-historial" aria-hidden="true"></span>
+                <span class="sidebar-lbl">Historial</span>
+              </span>
+              <span class="sidebar-lbl nav-badge oculto" id="badge-historial"></span>
+            </button>
+            <button class="nav-item" role="tab" aria-selected="false" data-tab="ajustes" id="tab-ajustes" type="button" title="Ajustes">
+              <span class="nav-item-main">
+                <span class="nav-ic" id="nav-ic-ajustes" aria-hidden="true"></span>
+                <span class="sidebar-lbl">Ajustes</span>
+              </span>
+            </button>
+          </nav>
+        </div>
+
+        <div class="sidebar-footer">
+          <div class="sidebar-motor-pill" id="sidebar-motor-pill" title="Estado del motor local">
+            <span class="dot dot-muted" id="sidebar-motor-dot"></span>
+            <span class="sidebar-lbl sidebar-motor-txt" id="sidebar-motor-txt">Comprobando motor…</span>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Área principal -->
+      <main class="main-area" id="main-area">
+        <!-- ==================== 1. CONVERTIR ==================== -->
+        <section class="tab-panel active" id="panel-convertir" role="tabpanel" aria-labelledby="tab-convertir">
+          <div class="convertir-layout">
+            <!-- Columna de documentos -->
+            <div class="doc-col" id="doc-col">
+              <div class="doc-col-head">
+                <div class="doc-col-head-row">
+                  <h2 class="section-h2">Documentos</h2>
+                  <div class="doc-col-actions">
+                    <button class="btn btn-text oculto" id="btn-vaciar" type="button">Vaciar</button>
+                    <button class="btn btn-accent-soft btn-sm" id="btn-anadir" type="button">Añadir</button>
+                  </div>
+                </div>
+                <p class="doc-col-hint oculto" id="doc-col-hint"></p>
+              </div>
+
+              <div class="doc-list" id="doc-list" role="listbox" aria-label="Cola de documentos"></div>
+
+              <div class="doc-col-config">
+                <div class="cfg-mini-group">
+                  <span class="cfg-mini-label">Guardar en</span>
+                  <div class="cfg-mini-row">
+                    <span class="cfg-mini-val" id="conv-destino" title="">Sin elegir</span>
+                    <button class="btn btn-link btn-xs" id="btn-conv-destino" type="button">Cambiar</button>
+                  </div>
+                </div>
+                <div class="cfg-mini-group">
+                  <label class="cfg-mini-label" for="conv-calidad">Calidad</label>
+                  <select class="select-input" id="conv-calidad"></select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Mesa de trabajo derecha -->
+            <div class="workbench" id="workbench">
+              <!-- Estado vacío -->
+              <div class="wb-view active" id="wb-vacia">
+                <div class="dropzone" id="dropzone-convertir">
+                  <div class="dropzone-ic" id="ic-drop-convertir" aria-hidden="true"></div>
+                  <h1 class="display-title">Suelta aquí tus documentos</h1>
+                  <p class="muted-lead">
+                    PDF, Word, PowerPoint, Excel o imágenes. También puedes soltar una carpeta entera.
+                  </p>
+                  <div class="dropzone-actions">
+                    <button class="btn btn-primary" id="btn-elegir-archivos" type="button">Elegir archivos</button>
+                    <button class="btn btn-secondary" id="btn-elegir-carpeta" type="button">Elegir carpeta</button>
+                  </div>
+                  <p class="privacy-note">Todo ocurre en este computador. Ningún documento se envía a la nube.</p>
+                </div>
+              </div>
+
+              <!-- Vista fantasma (con lista, sin doc elegido) -->
+              <div class="wb-view" id="wb-fantasma">
+                <div class="ghost-card">
+                  <h2 class="display-sub">Aquí verás cada documento destilado</h2>
+                  <p class="muted-lead">Formateado para leer, con sus títulos, figuras y número de página.</p>
+                </div>
+              </div>
+
+              <!-- Tarjeta de rango de páginas para PDF pendiente -->
+              <div class="wb-view" id="wb-rango">
+                <div class="card-center">
+                  <div class="card">
+                    <h2 class="card-title">Qué páginas convertir</h2>
+                    <p class="card-sub" id="rango-desc"></p>
+                    <div class="radio-stack">
+                      <label class="radio-row">
+                        <input type="radio" name="rango-modo" value="todas" id="rango-todas" />
+                        <span>
+                          <strong>Todas</strong>
+                        </span>
+                      </label>
+                      <label class="radio-row">
+                        <input type="radio" name="rango-modo" value="tramo" id="rango-tramo" />
+                        <span>
+                          <strong>Solo algunas</strong>
+                          <small>Por ejemplo, un capítulo de un libro. Las marcas conservarán la página del libro.</small>
+                        </span>
+                      </label>
+                    </div>
+                    <div class="rango-inputs">
+                      <label for="rango-desde">De la página</label>
+                      <input type="text" inputmode="numeric" class="text-input num-input" id="rango-desde" placeholder="1" />
+                      <label for="rango-hasta">a la</label>
+                      <input type="text" inputmode="numeric" class="text-input num-input" id="rango-hasta" placeholder="20" />
+                    </div>
+                    <p class="rango-feedback" id="rango-feedback"></p>
+                    <p class="card-file" id="rango-archivo"></p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tarjeta de estado (convirtiendo o fallo) -->
+              <div class="wb-view" id="wb-mensaje">
+                <div class="card-center">
+                  <div class="card">
+                    <div class="msg-head">
+                      <span class="msg-ic" id="wb-msg-ic"></span>
+                      <h2 class="card-title" id="wb-msg-title"></h2>
+                    </div>
+                    <p class="card-sub" id="wb-msg-text"></p>
+                    <p class="card-file" id="wb-msg-file"></p>
+                    <div class="card-actions" id="wb-msg-actions"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Hoja de lectura / Markdown -->
+              <div class="wb-view" id="wb-hoja">
+                <div class="hoja-toolbar">
+                  <div class="segmented" id="seg-vista">
+                    <button class="seg-btn active" data-vista="lectura" type="button">Lectura</button>
+                    <button class="seg-btn" data-vista="markdown" type="button">Markdown</button>
+                  </div>
+                  <div class="hoja-context oculto" id="hoja-context"></div>
+                  <div class="hoja-actions">
+                    <button class="btn btn-secondary btn-sm" id="btn-hoja-copiar" type="button">Copiar texto</button>
+                    <button class="btn btn-secondary btn-sm" id="btn-hoja-carpeta" type="button">Abrir carpeta</button>
+                  </div>
+                </div>
+                <div class="hoja-scroll" id="hoja-scroll">
+                  <article class="hoja-paper" id="hoja-content"></article>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pie fijo de Convertir -->
+          <footer class="convertir-footer" id="convertir-footer">
+            <div class="footer-info">
+              <div class="footer-title-row">
+                <span class="footer-ic oculto" id="footer-ic"></span>
+                <strong id="footer-title"></strong>
+                <span class="footer-detail" id="footer-detail"></span>
+              </div>
+              <div class="footer-sub" id="footer-sub">Añade documentos para empezar.</div>
+              <div class="progress-track oculto" id="footer-progress">
+                <div class="progress-fill" id="footer-progress-fill"></div>
+              </div>
+            </div>
+            <div class="footer-buttons" id="footer-buttons"></div>
+          </footer>
+        </section>
+
+        <!-- ==================== 2. BIBLIOTECA v2 ==================== -->
+        <section class="tab-panel" id="panel-biblioteca" role="tabpanel" aria-labelledby="tab-biblioteca">
+          <div class="page-wrap">
+            <header class="page-header">
+              <div class="page-header-row">
+                <div>
+                  <h1 class="page-title">Biblioteca</h1>
+                  <p class="page-sub" id="bib-status">Busca en todo lo convertido y copia el pasaje con su cita APA.</p>
+                </div>
+                <div class="page-header-actions">
+                  <div class="segmented" id="seg-bib-vista">
+                    <button class="seg-btn active" data-bvista="buscar" type="button">Buscar pasajes</button>
+                    <button class="seg-btn" data-bvista="catalogo" type="button">
+                      Documentos
+                      <span class="pill-warn oculto" id="bib-faltan-pill"></span>
+                    </button>
+                  </div>
+                  <button class="btn btn-secondary btn-sm" id="btn-bib-carpetas" type="button">Carpetas</button>
+                  <button class="btn btn-secondary btn-sm" id="btn-bib-actualizar" type="button">Revisar nuevos</button>
+                </div>
+              </div>
+
+              <!-- Buscador de pasajes -->
+              <div class="search-bar-wrap" id="bib-buscar-bar">
+                <span class="search-ic" id="ic-bib-lupa" aria-hidden="true"></span>
+                <input
+                  type="search"
+                  class="search-input"
+                  id="bib-search-input"
+                  placeholder="Buscar en todo lo convertido (entre comillas busca la frase exacta)…"
+                  autocomplete="off"
+                />
+                <button class="btn btn-text btn-xs oculto" id="btn-bib-limpiar" type="button">Limpiar</button>
+              </div>
+
+              <!-- Controles de Catálogo de documentos -->
+              <div class="catalog-bar oculto" id="bib-catalogo-bar">
+                <div class="search-bar-wrap search-bar-compact">
+                  <span class="search-ic" id="ic-cat-lupa" aria-hidden="true"></span>
+                  <input
+                    type="search"
+                    class="search-input"
+                    id="cat-search-input"
+                    placeholder="Filtrar documentos por título, autor o año…"
+                    autocomplete="off"
+                  />
+                </div>
+                <div class="segmented" id="seg-cat-filtro">
+                  <button class="seg-btn active" data-cfiltro="todos" type="button">Todos</button>
+                  <button class="seg-btn" data-cfiltro="faltantes" type="button">Faltan autor o año</button>
+                </div>
+              </div>
+            </header>
+
+            <div class="page-body" id="bib-body"></div>
+          </div>
+        </section>
+
+        <!-- ==================== 3. VERIFICAR v2 ==================== -->
+        <section class="tab-panel" id="panel-verificar" role="tabpanel" aria-labelledby="tab-verificar">
+          <div class="page-wrap">
+            <header class="page-header">
+              <div class="page-header-row">
+                <div class="ver-title-block">
+                  <h1 class="page-title">Verificar citas</h1>
+                  <p class="page-sub" id="ver-status">Comprueba las citas textuales de un escrito contra tu Biblioteca.</p>
+                </div>
+                <div class="page-header-actions">
+                  <button class="btn btn-primary btn-sm" id="btn-ver-elegir" type="button">Elegir documento</button>
+                  <button class="btn btn-secondary btn-sm oculto" id="btn-ver-revisar" type="button">Volver a revisar</button>
+                  <button class="btn btn-secondary btn-sm oculto" id="btn-ver-copiar-inf" type="button">Copiar informe</button>
+                  <button class="btn btn-secondary btn-sm oculto" id="btn-ver-guardar-inf" type="button">Guardar informe</button>
+                </div>
+              </div>
+
+              <div class="ver-meta-bar oculto" id="ver-meta-bar">
+                <span class="ver-file-chip" id="ver-file-name"></span>
+                <div class="segmented" id="seg-ver-filtro">
+                  <button class="seg-btn active" data-vfiltro="todas" type="button">Todas</button>
+                  <button class="seg-btn" data-vfiltro="mirar" type="button">Por mirar</button>
+                </div>
+              </div>
+            </header>
+
+            <div class="page-body" id="ver-body"></div>
+          </div>
+        </section>
+
+        <!-- ==================== 4. HISTORIAL ==================== -->
+        <section class="tab-panel" id="panel-historial" role="tabpanel" aria-labelledby="tab-historial">
+          <div class="page-wrap">
+            <header class="page-header">
+              <div class="page-header-row">
+                <div>
+                  <h1 class="page-title">Historial</h1>
+                  <p class="page-sub">Tus conversiones guardadas, agrupadas por día. Nada del texto se duplica aquí.</p>
+                </div>
+                <div class="page-header-actions">
+                  <div class="search-bar-wrap search-bar-compact">
+                    <span class="search-ic" id="ic-hist-lupa" aria-hidden="true"></span>
+                    <input
+                      type="search"
+                      class="search-input"
+                      id="hist-search-input"
+                      placeholder="Buscar por título o nombre…"
+                      autocomplete="off"
+                    />
+                  </div>
+                </div>
+              </div>
+            </header>
+
+            <div class="page-body" id="hist-body"></div>
+          </div>
+        </section>
+
+        <!-- ==================== 5. AJUSTES ==================== -->
+        <section class="tab-panel" id="panel-ajustes" role="tabpanel" aria-labelledby="tab-ajustes">
+          <div class="page-wrap">
+            <header class="page-header">
+              <h1 class="page-title">Ajustes</h1>
+              <p class="page-sub">Preferencias locales, motor de conversión, apariencia y créditos.</p>
+            </header>
+
+            <div class="ajustes-grid">
+              <!-- Columna izquierda -->
+              <div class="ajustes-col">
+                <h2 class="group-h2">Al convertir</h2>
+                <div class="card">
+                  <div class="card-sec">
+                    <div class="field-label">Calidad predeterminada</div>
+                    <div class="radio-stack" id="aj-calidades"></div>
+                  </div>
+                  <div class="card-sep"></div>
+                  <div class="card-sec">
+                    <div class="field-label">Carpeta de destino</div>
+                    <div class="dest-row">
+                      <span class="dest-val" id="aj-destino">Sin elegir</span>
+                      <button class="btn btn-secondary btn-sm" id="btn-aj-destino" type="button">Cambiar</button>
+                    </div>
+                  </div>
+                  <div class="card-sep"></div>
+                  <div class="card-sec toggle-stack">
+                    <label class="toggle-row">
+                      <input type="checkbox" id="aj-abrir" />
+                      <span><strong>Abrir la carpeta al terminar</strong></span>
+                    </label>
+                    <label class="toggle-row">
+                      <input type="checkbox" id="aj-figuras" />
+                      <span>
+                        <strong>Leer lo que dicen las figuras</strong>
+                        <small>Transcribe debajo de cada diagrama o gráfico sus textos, cifras y flechas. La calidad liviana no puede hacerlo.</small>
+                      </span>
+                    </label>
+                    <label class="toggle-row">
+                      <input type="checkbox" id="aj-pulir" />
+                      <span>
+                        <strong>Preparar el texto para IA y Obsidian</strong>
+                        <small>Marca las páginas impresas, nombra las figuras, recupera notas al pie, ordena títulos y nombra la carpeta con el título.</small>
+                      </span>
+                    </label>
+                    <label class="toggle-row">
+                      <input type="checkbox" id="aj-zotero" />
+                      <span>
+                        <strong>Completar autores, año y revista desde Zotero</strong>
+                        <small id="aj-zotero-desc">Comprobando Zotero…</small>
+                      </span>
+                    </label>
+                    <label class="toggle-row">
+                      <input type="checkbox" id="aj-doi-internet" />
+                      <span>
+                        <strong>Buscar autores y año por el DOI en internet</strong>
+                        <small>Si Zotero no tiene la obra, consulta Crossref enviando solo el DOI. Apagado, nada sale del computador.</small>
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                <h2 class="group-h2">Qué se guarda de cada documento</h2>
+                <div class="card">
+                  <div class="card-sec">
+                    <label class="toggle-row">
+                      <input type="checkbox" id="aj-utiles" />
+                      <span>
+                        <strong>Guardar solo lo útil</strong>
+                        <small>El Markdown, las figuras, el texto con número de página y el PDF de diagnóstico.</small>
+                      </span>
+                    </label>
+                    <p class="warn-note oculto" id="aj-salidas-custom"></p>
+                    <button class="btn btn-link btn-xs" id="btn-aj-detalle" type="button">Ver y elegir archivo por archivo</button>
+                    <div class="salidas-detalle oculto" id="aj-salidas-detalle"></div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Columna derecha -->
+              <div class="ajustes-col">
+                <h2 class="group-h2">Apariencia</h2>
+                <div class="card">
+                  <div class="card-sec">
+                    <div class="field-label">Tema</div>
+                    <div class="segmented" id="seg-tema">
+                      <button class="seg-btn" data-tema="claro" type="button">Claro</button>
+                      <button class="seg-btn" data-tema="oscuro" type="button">Oscuro</button>
+                      <button class="seg-btn" data-tema="sistema" type="button">Predeterminado</button>
+                    </div>
+                  </div>
+                </div>
+
+                <h2 class="group-h2">Estado del motor</h2>
+                <div class="card">
+                  <div class="kv-list">
+                    <div class="kv-row">
+                      <span class="kv-k">Tarjeta gráfica</span>
+                      <span class="kv-v" id="aj-motor-gpu">Comprobando…</span>
+                    </div>
+                    <div class="kv-row">
+                      <span class="kv-k">Motor</span>
+                      <span class="kv-v" id="aj-motor-ver">Comprobando…</span>
+                    </div>
+                    <div class="kv-row">
+                      <span class="kv-k">Arrastrar y soltar</span>
+                      <span class="kv-v"><span class="dot dot-ok"></span>Activo (WebView2)</span>
+                    </div>
+                  </div>
+                  <div class="card-sep"></div>
+                  <div class="card-sec">
+                    <div class="field-label">Esta ventana se abrió desde</div>
+                    <div class="mono-path" id="aj-ubicacion"></div>
+                  </div>
+                  <div class="card-sep"></div>
+                  <div class="card-sec btn-row">
+                    <button class="btn btn-secondary btn-sm" id="btn-aj-comprobar" type="button">Volver a comprobar</button>
+                    <button class="btn btn-secondary btn-sm" id="btn-aj-registro" type="button">Ver registro</button>
+                  </div>
+                </div>
+
+                <h2 class="group-h2">Autor, cita y créditos</h2>
+                <div class="card">
+                  <div class="card-sec">
+                    <div class="author-name" id="aj-autor"></div>
+                    <div class="author-affil" id="aj-filiacion"></div>
+                    <div class="license-pill" id="aj-licencia"></div>
+                  </div>
+                  <div class="card-sep"></div>
+                  <div class="card-sec">
+                    <div class="field-label">Si usas esta aplicación en un trabajo, puedes citarla así:</div>
+                    <p class="apa-box" id="aj-cita-apa"></p>
+                    <button class="btn btn-secondary btn-sm" id="btn-aj-copiar-cita" type="button">Copiar cita</button>
+                  </div>
+                  <div class="card-sep"></div>
+                  <div class="card-sec">
+                    <p class="credit-text" id="aj-credito-motor"></p>
+                  </div>
+                </div>
+                <p class="privacy-foot">Nada de lo que conviertes sale de este computador.</p>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal: Completar / corregir autor y año -->
+  <div class="modal-backdrop oculto" id="modal-meta" role="dialog" aria-modal="true" aria-labelledby="modal-meta-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="modal-meta-title">Autor y año</h3>
+        <button class="icon-btn" id="btn-meta-cerrar" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-doc-title" id="meta-doc-titulo"></p>
+        <div class="form-group">
+          <label for="meta-autores">Autores, separados por punto y coma (ej. Young, J.; Klosko, J.)</label>
+          <input type="text" class="text-input" id="meta-autores" placeholder="Apellido, N.; Apellido2, N." />
+        </div>
+        <div class="form-group">
+          <label for="meta-anio">Año</label>
+          <input type="text" class="text-input" id="meta-anio" placeholder="2022" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary btn-sm" id="btn-meta-cancelar" type="button">Cancelar</button>
+        <button class="btn btn-secondary btn-sm oculto" id="btn-meta-siguiente" type="button">Guardar y siguiente</button>
+        <button class="btn btn-primary btn-sm" id="btn-meta-guardar" type="button">Guardar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Carpetas de la Biblioteca -->
+  <div class="modal-backdrop oculto" id="modal-carpetas" role="dialog" aria-modal="true" aria-labelledby="modal-carpetas-title">
+    <div class="modal-card modal-card-wide">
+      <div class="modal-head">
+        <h3 class="modal-title" id="modal-carpetas-title">Carpetas de la Biblioteca</h3>
+        <button class="icon-btn" id="btn-carpetas-cerrar" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Destilario indexa automáticamente tu carpeta de destino, los documentos de Audiolector y las carpetas extra que añadas aquí.
+        </p>
+        <div class="folder-list" id="carpetas-lista"></div>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-primary btn-sm" id="btn-carpetas-anadir" type="button">Añadir carpeta</button>
+        <button class="btn btn-secondary btn-sm" id="btn-carpetas-listo" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Registro del motor -->
+  <div class="modal-backdrop oculto" id="modal-registro" role="dialog" aria-modal="true" aria-labelledby="modal-registro-title">
+    <div class="modal-card modal-card-lg">
+      <div class="modal-head">
+        <h3 class="modal-title" id="modal-registro-title">Registro de Destilario</h3>
+        <button class="icon-btn" id="btn-reg-cerrar" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <div class="modal-body">
+        <pre class="log-box" id="reg-contenido">Todavía no hay nada en el registro.</pre>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary btn-sm" id="btn-reg-copiar" type="button">Copiar registro</button>
+        <button class="btn btn-secondary btn-sm" id="btn-reg-limpiar" type="button">Limpiar</button>
+        <button class="btn btn-primary btn-sm" id="btn-reg-ok" type="button">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirmación limpia -->
+  <div class="modal-backdrop oculto" id="modal-confirmar" role="dialog" aria-modal="true" aria-labelledby="modal-conf-title">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 class="modal-title" id="modal-conf-title">Confirmar</h3>
+        <button class="icon-btn" id="btn-conf-cerrar" type="button" aria-label="Cerrar">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc" id="modal-conf-texto"></p>
+      </div>
+      <div class="modal-foot">
+        <button class="btn btn-secondary btn-sm" id="btn-conf-no" type="button">Cancelar</button>
+        <button class="btn btn-danger btn-sm" id="btn-conf-si" type="button">Continuar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificación flotante (toast) -->
+  <div class="toast oculto" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
