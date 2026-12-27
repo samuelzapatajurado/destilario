@@ -451,6 +451,49 @@ def filtrar_historial(entradas: list[dict], filtro: str) -> list[dict]:
     ]
 
 
+def carpetas_biblioteca(cfg: dict, historial: list[dict], incluir_audiolector: bool = True) -> list[dict]:
+    """Devuelve las carpetas rastreadas, distinguiendo automáticas y añadidas."""
+    extras = [str(x) for x in (cfg.get("biblioteca") or []) if x]
+    extras_norm = {os.path.normcase(x) for x in extras}
+    base: list[tuple[str, str]] = []
+    dest = str(cfg.get("destino", "")).strip()
+    if dest:
+        base.append((dest, "Carpeta de destino"))
+    if incluir_audiolector:
+        audio_conv = AQUI.parent / "Audiolector" / "convertidos"
+        if audio_conv.is_dir():
+            base.append((str(audio_conv), "Audiolector (convertidos)"))
+    for e in historial:
+        c = e.get("carpeta", "")
+        if c:
+            base.append((c, "Historial"))
+    vistas = set()
+    salida = []
+    for ruta, origen in base:
+        clave = os.path.normcase(ruta)
+        if clave not in vistas:
+            vistas.add(clave)
+            salida.append({
+                "ruta": ruta,
+                "corto": corto(ruta),
+                "origen": origen,
+                "extra": clave in extras_norm,
+                "existe": Path(ruta).is_dir(),
+            })
+    for ruta in extras:
+        clave = os.path.normcase(ruta)
+        if clave not in vistas:
+            vistas.add(clave)
+            salida.append({
+                "ruta": ruta,
+                "corto": corto(ruta),
+                "origen": "Añadida",
+                "extra": True,
+                "existe": Path(ruta).is_dir(),
+            })
+    return salida
+
+
 def buscar_conversiones_anteriores(destino, existentes: list[dict]) -> list[dict]:
     """Encuentra subcarpetas en destino con rastro de conversión (encabezado del
     motor, _content_list.json o _layout.pdf) que aún no están en el historial."""

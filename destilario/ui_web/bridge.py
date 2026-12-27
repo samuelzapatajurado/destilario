@@ -834,46 +834,7 @@ class DestilarioBridge:
     #  Biblioteca v2
     # ------------------------------------------------------------------
     def _carpetas_biblioteca(self) -> list[dict[str, Any]]:
-        """Devuelve las carpetas rastreadas, distinguiendo automáticas y añadidas."""
-        extras = [str(x) for x in (self.cfg.get("biblioteca") or []) if x]
-        extras_norm = {os.path.normcase(x) for x in extras}
-        base: list[tuple[str, str]] = []
-        dest = str(self.cfg.get("destino", "")).strip()
-        if dest:
-            base.append((dest, "Carpeta de destino"))
-        if self._incluir_audiolector:
-            audio_conv = N.AQUI.parent / "Audiolector" / "convertidos"
-            if audio_conv.is_dir():
-                base.append((str(audio_conv), "Audiolector (convertidos)"))
-        for e in self.historial:
-            c = e.get("carpeta", "")
-            if c:
-                base.append((c, "Historial"))
-        vistas = set()
-        salida = []
-        for ruta, origen in base:
-            clave = os.path.normcase(ruta)
-            if clave not in vistas:
-                vistas.add(clave)
-                salida.append({
-                    "ruta": ruta,
-                    "corto": N.corto(ruta),
-                    "origen": origen,
-                    "extra": clave in extras_norm,
-                    "existe": Path(ruta).is_dir(),
-                })
-        for ruta in extras:
-            clave = os.path.normcase(ruta)
-            if clave not in vistas:
-                vistas.add(clave)
-                salida.append({
-                    "ruta": ruta,
-                    "corto": N.corto(ruta),
-                    "origen": "Añadida",
-                    "extra": True,
-                    "existe": Path(ruta).is_dir(),
-                })
-        return salida
+        return N.carpetas_biblioteca(self.cfg, self.historial, self._incluir_audiolector)
 
     def _raices_biblioteca(self) -> list[Path]:
         return [Path(c["ruta"]) for c in self._carpetas_biblioteca()]

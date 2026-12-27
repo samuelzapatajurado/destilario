@@ -48,6 +48,32 @@ Para uso desde consola también está disponible `convertir.bat` / `convertir.py
 
 ---
 
+## Usarlo desde un programa de IA (MCP)
+
+`destilario/mcp_servidor.py` es un servidor MCP local (stdio) para que un programa de IA consulte tu Biblioteca. Solo lee: guarda su propio índice (en `C:\Herramientas\mcp-apps\datos` si esa instalación existe, si no en `%LOCALAPPDATA%\Destilario\mcp`, o donde diga `MCP_APPS_DATOS`) y toma de la app la configuración, el historial y los autores y años escritos a mano.
+
+- `buscar_en_biblioteca`: pasajes literales con su cita APA, listos para pegar, con avisos de lo que falte.
+- `leer_paginas`: el texto de hasta 5 páginas del PDF (sin títulos, tablas ni bibliografía).
+- `listar_documentos`: el catálogo, con filtro y la opción de ver solo los que no tienen autor o año.
+- `verificar_citas`: revisa las citas textuales de un `.docx`, `.pdf`, `.md` o `.txt` y devuelve el informe.
+
+Necesita Python 3.11 o superior con `mcp` (versión 2) y `pypdfium2`. Ejemplo de configuración (ajusta las rutas):
+
+```json
+{
+  "mcpServers": {
+    "destilario": {
+      "command": "C:\\ruta\\al\\entorno\\Scripts\\python.exe",
+      "args": ["-X", "utf8", "C:\\ruta\\a\\Destilario\\destilario\\mcp_servidor.py"]
+    }
+  }
+}
+```
+
+**Privacidad:** el servidor corre en tu equipo, pero los pasajes, títulos e informes que devuelve llegan al proveedor de la IA que estés usando. Si un documento es sensible, no lo tengas en las carpetas de la Biblioteca mientras uses esta opción. Si quitas una carpeta de la Biblioteca, el servidor olvida sus documentos en la siguiente consulta (a lo sumo, un minuto después).
+
+---
+
 ## Privacidad
 
 - Toda la conversión, la indexación (`%APPDATA%\Destilario\biblioteca.db`) y la verificación de citas ocurren localmente.
