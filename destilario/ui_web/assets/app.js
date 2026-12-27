@@ -227,6 +227,8 @@
       cargarHistorial();
     } else if (tab === "verificar") {
       renderVerificar();
+    } else if (tab === "ajustes") {
+      cargarMcp();
     }
   }
 
@@ -1174,6 +1176,89 @@
       $("aj-credito-motor").textContent = state.app.credito_motor || "";
     }
     renderMotor();
+    renderMcp();
+  }
+
+  // Usar con un programa de IA (MCP): instalar el componente y conectar cada programa
+  const mcp = { datos: null, ocupado: "", mensaje: "", ok: true };
+
+  function renderMcp() {
+    const caja = $("aj-mcp");
+    if (!caja) return;
+    const d = mcp.datos;
+    const quieto = mcp.ocupado ? " disabled" : "";
+    const boton = (accion, programa, texto, primario) =>
+      `<button class="btn ${primario ? "btn-primary" : "btn-secondary"} btn-sm" type="button" data-mcp="${accion}" data-prog="${programa}"${quieto}>${texto}</button>`;
+    const ESTADOS = {
+      no: ["Sin conectar", "gris"],
+      si: ["Conectado", "ok"],
+      otra: ["Conectado a otra copia de la app", "ojo"],
+      error: ["Su configuración tiene un error", "ojo"],
+    };
+    const filas = !d ? "" : d.programas.map((p) => {
+      let [texto, tono] = p.detectado ? ESTADOS[p.estado] : ["No lo encontré en este equipo", "gris"];
+      let botones = "";
+      if (p.a_mano && d.listo && p.estado !== "si") {
+        texto = "Su configuración tiene comentarios que se perderían: pega esta entrada a mano.";
+        botones = boton("copiar", p.clave, "Copiar entrada");
+      } else if (p.estado === "otra") botones = boton("conectar", p.clave, "Actualizar") + boton("desconectar", p.clave, "Desconectar");
+      else if (p.estado === "si") botones = boton("desconectar", p.clave, "Desconectar");
+      else if (p.estado === "no" && p.detectado && d.listo) botones = boton("conectar", p.clave, "Conectar");
+      return `<div class="mcp-fila"><div><strong>${esc(p.nombre)}</strong><small class="mcp-${tono}">${texto}</small></div><div class="mcp-botones">${botones}</div></div>`;
+    }).join("");
+    const componente = !d ? "Comprobando..."
+      : d.incluido ? (d.listo ? "Incluido en la app" : "Esta versión no lo trae")
+      : d.listo ? "Instalado" : "Sin instalar. Se descarga una sola vez de internet y queda en su propia carpeta.";
+    const avance = {
+      instalar: "Instalando. Puede tardar un par de minutos; no cierres la app.",
+      probar: "Probando...", conectar: "Conectando...", desconectar: "Desconectando...",
+    }[mcp.ocupado];
+    caja.innerHTML = `
+      <div class="card-sec">
+        <p class="mcp-texto">Claude Code, Antigravity, OpenCode y otros programas compatibles con MCP pueden buscar en tu Biblioteca, leer páginas y verificar citas. Por ejemplo: «Busca en mi Biblioteca qué dice Skinner sobre el tacto, con página». Solo leen: no cambian ni borran tus documentos.</p>
+        <p class="mcp-aviso"><strong>Privacidad:</strong> el servidor corre en este computador, pero lo que consultes (pasajes, títulos e informes) le llega a la empresa de la IA que uses. No lo conectes si trabajas con documentos sensibles.</p>
+      </div>
+      <div class="card-sec mcp-borde">
+        <div class="mcp-fila"><div><strong>Componente</strong><small class="mcp-${d && d.listo ? "ok" : "gris"}">${componente}</small></div>
+          <div class="mcp-botones">${!d ? "" : d.listo ? boton("probar", "", "Probar") : d.incluido ? "" : boton("instalar", "", "Instalar", true)}</div></div>
+        ${filas}
+        ${d && d.listo ? `<div class="mcp-fila"><div><strong>Otro programa</strong><small class="mcp-gris">Pega la configuración donde ese programa pida sus servidores MCP.</small></div><div class="mcp-botones">${boton("copiar", "", "Copiar configuración")}</div></div>` : ""}
+        <p class="mcp-mensaje ${mcp.ok ? "" : "mcp-mal"}" role="status">${esc(avance || mcp.mensaje)}</p>
+      </div>`;
+    caja.querySelectorAll("[data-mcp]").forEach((b) => {
+      b.onclick = () => hacerMcp(b.dataset.mcp, b.dataset.prog);
+    });
+  }
+
+  async function cargarMcp() {
+    if (!api || mcp.ocupado) return;
+    try { mcp.datos = await api.mcp_estado(); } catch (_) { return; }
+    renderMcp();
+  }
+
+  async function hacerMcp(accion, programa) {
+    if (!api || mcp.ocupado) return;
+    if (accion === "copiar") {
+      const r = await api.mcp_copiar(programa);
+      if (r && !r.ok) await copiarAlPortapapeles(r.texto);
+      mcp.ok = true;
+      mcp.mensaje = "Configuración copiada.";
+      renderMcp();
+      return;
+    }
+    mcp.ocupado = accion;
+    renderMcp();
+    try {
+      const r = await api.mcp_hacer(accion, programa);
+      mcp.datos = r.estado;
+      mcp.ok = r.ok;
+      mcp.mensaje = r.mensaje;
+    } catch (_) {
+      mcp.ok = false;
+      mcp.mensaje = "No se pudo. Intenta de nuevo.";
+    }
+    mcp.ocupado = "";
+    renderMcp();
   }
 
   // ---------------- Modales ----------------

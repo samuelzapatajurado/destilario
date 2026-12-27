@@ -19,7 +19,7 @@ import time
 import traceback
 from typing import Any, Callable, Optional
 
-from destilario import biblioteca, identidad, motor, nucleo as N, partes, verificador
+from destilario import biblioteca, identidad, mcp_conexion, motor, nucleo as N, partes, verificador
 
 _PREGUNTA_MOTOR = (
     "import json\n"
@@ -195,6 +195,7 @@ class DestilarioBridge:
         on_theme_change: Optional[Callable[[str], None]] = None,
         conversor_cls: Any = None,
         incluir_audiolector: bool = True,
+        conexion_mcp: Any = None,
     ):
         self._window: Any = None
         self._lock = threading.RLock()
@@ -225,6 +226,10 @@ class DestilarioBridge:
         # Estado Motor & Registro
         self.estado_motor: Optional[dict[str, Any]] = None
         self.registro: list[dict[str, str]] = []
+
+        self._mcp = conexion_mcp or mcp_conexion.Conexion(
+            "destilario", N.AQUI / "destilario" / "mcp_servidor.py", N.AQUI / "requisitos_mcp.txt",
+            N.DATOS_LOCALES, anotar=self._log)
 
         # Estado Biblioteca
         self.b_al_dia = False
@@ -270,6 +275,7 @@ class DestilarioBridge:
 
     def cerrar_limpio(self) -> None:
         self._cerrando = True
+        self._mcp.detener()
         if self.fase == "convirtiendo":
             self.cancelar_ev.set()
             if self.worker is not None:
@@ -1337,6 +1343,20 @@ class DestilarioBridge:
                 pass
         self._emitir_convertir()
         return {"ok": True, "cfg": cfg_copia, "tema_efectivo": tema_eff}
+
+    # ------------------------------------------------------------------
+    #  Usar con un programa de IA (MCP)
+    # ------------------------------------------------------------------
+    def mcp_estado(self) -> dict[str, Any]:
+        return self._mcp.estado()
+
+    def mcp_hacer(self, accion: str, programa: str = "") -> dict[str, Any]:
+        """instalar, probar, conectar o desconectar. Tarda: la ventana espera la respuesta."""
+        return self._mcp.hacer(accion, programa)
+
+    def mcp_copiar(self, programa: str = "") -> dict[str, Any]:
+        texto = self._mcp.bloque(programa)
+        return {"ok": _copiar_portapapeles_win(texto), "texto": texto}
 
     def elegir_destino(self) -> dict[str, Any]:
         if self._window is None or not self._dialog_lock.acquire(blocking=False):

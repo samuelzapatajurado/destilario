@@ -52,12 +52,20 @@ Para uso desde consola también está disponible `convertir.bat` / `convertir.py
 
 `destilario/mcp_servidor.py` es un servidor MCP local (stdio) para que un programa de IA consulte tu Biblioteca. Solo lee: guarda su propio índice (en `C:\Herramientas\mcp-apps\datos` si esa instalación existe, si no en `%LOCALAPPDATA%\Destilario\mcp`, o donde diga `MCP_APPS_DATOS`) y toma de la app la configuración, el historial y los autores y años escritos a mano.
 
+**Lo fácil:** en la app, abre **Ajustes** y busca **Usar con un programa de IA**.
+
+1. Pulsa **Instalar** (una sola vez, con internet). Crea un entorno de Python aparte, en `%LOCALAPPDATA%\Destilario\mcp`, con las versiones exactas de `requisitos_mcp.txt`; para quitarlo, borra esa carpeta.
+2. Pulsa **Conectar** en Claude Code, Antigravity u OpenCode. Se guarda una copia de su configuración y solo se agrega esta app; **Desconectar** la quita.
+3. Para cualquier otro programa compatible con MCP, usa **Copiar configuración** y pégala donde pida sus servidores.
+
+Lo que puede hacer el programa de IA:
+
 - `buscar_en_biblioteca`: pasajes literales con su cita APA, listos para pegar, con avisos de lo que falte.
 - `leer_paginas`: el texto de hasta 5 páginas del PDF (sin títulos, tablas ni bibliografía).
 - `listar_documentos`: el catálogo, con filtro y la opción de ver solo los que no tienen autor o año.
 - `verificar_citas`: revisa las citas textuales de un `.docx`, `.pdf`, `.md` o `.txt` y devuelve el informe.
 
-Necesita Python 3.11 o superior con `mcp` (versión 2) y `pypdfium2`. Ejemplo de configuración (ajusta las rutas):
+**A mano:** un entorno de Python 3.11 o superior con `pip install -r requisitos_mcp.txt`, y esta configuración (ajusta las rutas):
 
 ```json
 {
