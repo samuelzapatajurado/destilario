@@ -132,6 +132,13 @@ const PUENTE = `(() => {
       { ruta: "D:\\\\Lecturas\\\\Seminario", corto: "Lecturas › Seminario", origen: "Añadida", extra: true, existe: true },
     ],
     biblioteca_quitar_carpeta: async () => ({ ok: true, carpetas: [{ ruta: "C:\\\\Users\\\\Demo\\\\Articulos", corto: "Demo › Articulos", origen: "Carpeta de destino", extra: false, existe: true }] }),
+    mcp_estado: async () => ({ listo: true, incluido: false, programas: [
+      { clave: "claude", nombre: "Claude Code", estado: "si", a_mano: false, detectado: true },
+      { clave: "opencode", nombre: "OpenCode", estado: "no", a_mano: false, detectado: true },
+    ] }),
+    mcp_hacer: async (accion, programa) => { F.mcp = [accion, programa]; return { ok: true, mensaje: "Quedó conectado.", estado: { listo: true, incluido: false, programas: [
+      { clave: "opencode", nombre: "OpenCode", estado: "si", a_mano: false, detectado: true },
+    ] } }; },
     verificar_revisar_de_nuevo: async () => { F.revisadoVeces++; return { ok: true }; },
     verificar_copiar_informe: async () => ({ ok: true, copiado_win: true, markdown: "# Informe" }),
     historial_listar: async () => ({
@@ -287,6 +294,10 @@ try {
   await js("document.getElementById('tab-ajustes').click()");
   await espera(100);
   revisa("ajustes_credito_mineru_y_apache", await js("document.getElementById('aj-licencia').textContent.includes('Apache 2.0') && document.getElementById('aj-credito-motor').textContent.includes('MinerU')"));
+  revisa("ajustes_mcp_estado", await js("[...document.querySelectorAll('#aj-mcp .mcp-fila')].some((f) => f.innerText.includes('Claude Code') && f.innerText.includes('Conectado'))"));
+  await js("document.querySelector('[data-mcp=\"conectar\"][data-prog=\"opencode\"]').click()");
+  await espera(100);
+  revisa("ajustes_mcp_conecta", await js("window.__falso.mcp.join() === 'conectar,opencode' && document.getElementById('aj-mcp').innerText.includes('Quedó conectado.')"));
   await js("document.querySelector('[data-tema=\"oscuro\"]').click()");
   await espera(120);
   revisa("tema_oscuro_aplicado", await js("document.documentElement.dataset.theme === 'dark'"));

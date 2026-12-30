@@ -320,6 +320,12 @@ def comprobar_aislamiento():
         salida = subprocess.run([sys.executable, "-X", "utf8", "-c", codigo, str(SERVIDOR)], env=mundo(tmp),
                                 capture_output=True, encoding="utf-8", check=True).stdout.splitlines()
         assert len(salida) == 5 and all(Path(x).resolve().is_relative_to(tmp) for x in salida), salida
+        # Con los datos en la carpeta de la app no arranca: ahí borraría el índice de la app.
+        env = mundo(tmp)
+        env["MCP_APPS_DATOS"] = str(tmp / "appdata" / "Destilario")
+        r = subprocess.run([sys.executable, "-X", "utf8", str(SERVIDOR)], env=env, stdin=subprocess.DEVNULL,
+                           capture_output=True, encoding="utf-8", timeout=30)
+        assert r.returncode == 1 and "elige otra carpeta" in r.stderr, r
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 

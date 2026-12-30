@@ -41,14 +41,25 @@ def leer_varios(tareas):
     return salida
 
 
+def _abrir():
+    # Con el mismo sys.path que la app: el acceso directo la abre con el Python base y le
+    # suma las bibliotecas del motor; sin ellas el ayudante no podría leer los PDF.
+    return subprocess.Popen([sys.executable, "-I", "-X", "utf8", os.path.abspath(__file__), json.dumps(sys.path)],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                            encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+
+
+def _cerrar(p):
+    if p is not None:
+        p.kill()
+        try:
+            p.communicate()
+        except (OSError, ValueError):
+            pass
+
+
 def _atender(cola, salida):
     p = None
-    try:
-        p = subprocess.Popen([sys.executable, "-I", "-X", "utf8", os.path.abspath(__file__)],
-                             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-                             encoding="utf-8", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-    except OSError:
-        pass
     while True:
         try:
             tarea = cola.get_nowait()
@@ -57,23 +68,22 @@ def _atender(cola, salida):
         if not salida[tarea].set_running_or_notify_cancel():
             continue
         try:
+            p = p or _abrir()
             p.stdin.write(json.dumps([str(x or "") for x in tarea]) + "\n")
             p.stdin.flush()
-            leido = json.loads(p.stdout.readline())
-        except Exception:
-            leido = None
+            de_quien, leido = json.loads(p.stdout.readline())
+            if de_quien != str(tarea[0]):
+                raise ValueError("contestó por otro documento")
+        except Exception:           # ese ayudante ya no es de fiar: el siguiente lo lee uno nuevo
+            _cerrar(p)
+            p = leido = None
         salida[tarea].set_result(leido)
-    if p is not None:
-        try:
-            p.stdin.close()
-            p.wait(10)
-        except Exception:
-            p.kill()
-        p.stdout.close()
+    _cerrar(p)
 
 
 def _ayudar():
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    respuestas, sys.stdout = sys.stdout, sys.stderr     # que nada más escriba en las respuestas
+    sys.path[:] = json.loads(sys.argv[1])
     from destilario import biblioteca
     for renglon in sys.stdin:
         ruta, md = json.loads(renglon)
@@ -81,8 +91,8 @@ def _ayudar():
             r = biblioteca.leer(Path(ruta), Path(md) if md else None)
         except Exception:
             r = None
-        sys.stdout.write(json.dumps(r) + "\n")
-        sys.stdout.flush()
+        respuestas.write(json.dumps([ruta, r]) + "\n")
+        respuestas.flush()
 
 
 if __name__ == "__main__":

@@ -448,8 +448,7 @@ def _cotejar(parrafos, abrir_pdf):
 def _unir_entre_paginas(parrafos):
     """Une los dos pedazos de una frase que el motor dejó sueltos a lado y lado de un
     cambio de página, para poder encontrarla y copiarla entera."""
-    salida, previa = [], None
-    palabras = cotejo.vocabulario(u["texto"] for u in parrafos if u)
+    salida, previa, palabras = [], None, None
     for u in parrafos:
         if u is None:
             previa = None
@@ -461,6 +460,8 @@ def _unir_entre_paginas(parrafos):
         if (previa and u["pagina"] == fin + 1 and u["texto"][0].islower()
                 and not _RE_TERMINADO.search(previa["texto"])):
             suelto = f"{previa['texto']} {u['texto']}"
+            if palabras is None and "- " in suelto:       # casi nunca hace falta
+                palabras = cotejo.vocabulario(x["texto"] for x in parrafos if x)
             junto = cotejo.unir_partidas(suelto, palabras)
             corre = len(junto) - len(u["texto"])
             pos = cotejo.inicio_de_palabra(junto, corre)
@@ -561,6 +562,7 @@ class Biblioteca:
     def __init__(self, ruta):
         self.ruta = str(ruta)
         self._lock = _lock_para(self.ruta)
+        self._turno = _lock_para(self.ruta + "#turno")
         if self.ruta != ":memory:":
             Path(ruta).parent.mkdir(parents=True, exist_ok=True)
         self.db = sqlite3.connect(self.ruta, timeout=15)
@@ -594,9 +596,14 @@ class Biblioteca:
         self.db.close()
 
     # ---- indexar ----
-    def actualizar(self, raices, avisar=None, usar_zotero=True, cancelar=None):
+    def actualizar(self, raices, avisar=None, usar_zotero=True):
         """Pone al día el índice: lo nuevo, lo cambiado y lo que ya no está.
         Devuelve (nuevos o cambiados, quitados, [(archivo, error)])."""
+        # De a una: si Biblioteca y Verificar la piden a la vez, no se lee todo dos veces.
+        with self._turno:
+            return self._actualizar(raices, avisar, usar_zotero)
+
+    def _actualizar(self, raices, avisar, usar_zotero):
         rutas = list(conversiones(raices))
         sellos = {r["json"]: (r["id"], r["sello"]) for r in self.db.execute("SELECT * FROM docs")}
         hechos, fallos, siguen, faltan = 0, [], set(), []
@@ -612,19 +619,16 @@ class Biblioteca:
             except Exception as e:
                 fallos.append((ruta.name, str(e)))
         for i, (ruta, md, sello, leido) in enumerate(self._leer_todos(faltan)):
-            if cancelar is not None and cancelar.is_set():
-                return hechos, 0, fallos
             if avisar:
                 avisar(i + 1, len(faltan))
             try:
                 # El candado se toma solo para guardar: entretanto se puede buscar.
                 leido = leido or leer(ruta, md)
                 quien = _de_quien(leido, usar_zotero)
-                with self._lock:
+                with self._lock, self.db:       # si falla, se deshace antes de soltar el candado
                     self._guardar(ruta, md, sello, leido, *quien)
                 hechos += 1
             except Exception as e:
-                self.db.rollback()
                 fallos.append((ruta.name, str(e)))
         with self._lock:
             quitados = 0
@@ -674,7 +678,6 @@ class Biblioteca:
              leido["paginas"])).lastrowid
         self.db.executemany("INSERT INTO parrafos(doc, texto, pagina, impresa, cortes, dudosa) "
                             "VALUES(?,?,?,?,?,?)", [(ident, *f) for f in leido["filas"]])
-        self.db.commit()
 
     # ---- preguntar ----
     def cuenta(self):
@@ -721,21 +724,22 @@ class Biblioteca:
             salida.sort(key=lambda x: (x["completo"], plano(x["titulo"])))
         return salida
 
-    def buscar(self, consulta, tope=60, por_documento=8):
+    def buscar(self, consulta, tope=60, por_documento=8, doc=None):
         """(resultados, total de párrafos, total de documentos). Los mejores
         primero y no más de unos pocos por documento, para que un libro de 500
-        páginas no tape a los demás. La página es la del pasaje que se copia."""
+        páginas no tape a los demás. La página es la del pasaje que se copia.
+        Con doc, solo los de ese documento."""
         q = consulta_fts(consulta)
         if not q:
             return [], 0, 0
-        n = self.db.execute("SELECT COUNT(*) a, COUNT(DISTINCT doc) b FROM parrafos "
-                            "WHERE parrafos MATCH ?", (q,)).fetchone()
+        donde, datos = ("parrafos MATCH ?", (q,)) if doc is None else ("parrafos MATCH ? AND doc = ?", (q, doc))
+        n = self.db.execute(f"SELECT COUNT(*) a, COUNT(DISTINCT doc) b FROM parrafos WHERE {donde}", datos).fetchone()
         salida, usados = [], {}
         for r in self.db.execute(
-                """SELECT p.texto, p.pagina, p.impresa, p.cortes, p.dudosa, d.id doc, d.json, d.carpeta, d.md, d.titulo,
+                f"""SELECT p.texto, p.pagina, p.impresa, p.cortes, p.dudosa, d.id doc, d.json, d.carpeta, d.md, d.titulo,
                           COALESCE(m.autores, d.autores) autores, COALESCE(m.anio, d.anio) anio
                    FROM parrafos p JOIN docs d ON d.id = p.doc LEFT JOIN manual m ON m.json = d.json
-                   WHERE parrafos MATCH ? ORDER BY bm25(parrafos)""", (q,)):
+                   WHERE {donde} ORDER BY bm25(parrafos)""", datos):
             if usados.get(r["doc"], 0) >= por_documento:
                 continue
             usados[r["doc"]] = usados.get(r["doc"], 0) + 1

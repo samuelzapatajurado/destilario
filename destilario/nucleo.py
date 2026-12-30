@@ -43,12 +43,6 @@ CALIDADES = [
     ("liviana", "Liviana"),
 ]
 BACKEND = {"auto": None, "maxima": "advanced", "equilibrada": "standard", "liviana": "basic"}
-NOMBRE_CALIDAD = {
-    "auto": "automática",
-    "maxima": "máxima",
-    "equilibrada": "equilibrada",
-    "liviana": "liviana",
-}
 NOMBRE_BACKEND = {
     "advanced": "máxima calidad",
     "standard": "calidad equilibrada",
@@ -557,20 +551,3 @@ def leer_rango(desde: str, hasta: str, n_paginas: int):
     if n and b > n:
         b = n
     return (a, b) if 1 <= a <= b and (not n or a <= n) else None
-
-
-def entorno_del_motor() -> Path | None:
-    """Localiza el entorno virtual del motor MinerU."""
-    env_override = os.environ.get("DESTILARIO_ENTORNO") or os.environ.get("MINERU_ENTORNO")
-    if env_override:
-        p = Path(env_override)
-        if p.exists():
-            return p
-    try:
-        py = Path((AQUI / "motor.txt").read_text(encoding="utf-8").strip())
-        if py.exists():
-            return py.parent.parent
-    except OSError:
-        pass
-    cand = Path(r"C:\Herramientas\mineru4\.venv")
-    return cand if cand.exists() else None

@@ -9,6 +9,7 @@ import sqlite3
 import sys
 import tempfile
 import threading
+import time
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -66,8 +67,7 @@ def prueba_palabra_partida_entre_paginas(_):
 
 def prueba_final_muy_corto(_):
     texto = UNO.strip()
-    assert donde(texto, "501 " + texto[:-10], "502 la guerra. Otro párrafo.") == ([("guerra.", 2)], True) or \
-        donde(texto, "501 " + texto[:-10], "502 la guerra. Otro párrafo.")[0][0][1] == 2
+    assert donde(texto, "501 " + texto[:-10], "502 la guerra. Otro párrafo.") == ([("la guerra.", 2)], True)
     # Si no es el último de la página no puede seguir en otra: no se inventa un corte.
     assert donde(texto, texto[:-7] + "gu3rra.", "502 la guerra.", puede_cruzar=False) == ([], False)
 
@@ -207,8 +207,8 @@ def prueba_indice_viejo_se_rehace(tmp):
 
 # ---- varios documentos a la vez
 def prueba_ayudantes_leen_lo_mismo(tmp):
-    """Con tres o más documentos nuevos leen los procesos ayudantes: mismo resultado, y si
-    no arrancan, lee la propia Biblioteca."""
+    """Con tres o más documentos nuevos leen los procesos ayudantes: mismo resultado también
+    como abre el acceso directo, o si los ayudantes fallan."""
     for i in range(5):
         c = doc(tmp / "docs", f"Rojas_201{i}_Sueño", [t(UNO + DOS, 0), t(f"Otro párrafo distinto {i}.", 1)])
         pdf_real(c / f"Rojas_201{i}_Sueño_layout.pdf", UNO, f"{DOS}\nOtro párrafo distinto {i}.")
@@ -222,6 +222,13 @@ def prueba_ayudantes_leen_lo_mismo(tmp):
         return sorted(tuple(x) for x in b.db.execute(
             "SELECT d.titulo, d.autores, d.anio, texto, pagina, cortes, dudosa FROM parrafos JOIN docs d ON d.id = doc"))
     leidos, original = [], L.leer_varios
+    ejecutable, abrir, archivo = sys.executable, L._abrir, L.__file__
+
+    def bien():
+        """Cuántos leyeron los ayudantes, si el resultado es el mismo."""
+        leidos.clear()
+        assert todo() == con
+        return sum(f.result() is not None for f in leidos)
 
     def espia(tareas):
         f = original(tareas)
@@ -231,13 +238,31 @@ def prueba_ayudantes_leen_lo_mismo(tmp):
     try:
         con = todo()
         assert sum(f.result() is not None for f in leidos) == 5, "no trabajaron los ayudantes"
-        ejecutable, sys.executable = sys.executable, str(tmp / "no_existe.exe")
-        try:
-            assert todo() == con
-        finally:
-            sys.executable = ejecutable
+        # El acceso directo abre con el Python base, que por sí solo no puede leer un PDF.
+        sys.executable = sys._base_executable
+        assert bien() == 5
+        sys.executable = str(tmp / "no_existe.exe")
+        assert bien() == 0
+        sys.executable = ejecutable
+        # Uno que no arranca a la primera no deja sin trabajo a los demás.
+        veces = []
+
+        def a_la_segunda():
+            veces.append(1)
+            if len(veces) == 1:
+                raise OSError("no arrancó")
+            return abrir()
+        L._abrir = a_la_segunda
+        assert bien() >= 4
+        L._abrir = abrir
+        # Un ayudante que escribe algo de más no corre las respuestas al documento siguiente.
+        ruidoso = tmp / "ruidoso.py"
+        ruidoso.write_text(f"import runpy\nprint('aviso', flush=True)\nrunpy.run_path({archivo!r}, run_name='__main__')",
+                           encoding="utf-8")
+        L.__file__ = str(ruidoso)
+        assert bien() == 0
     finally:
-        L.leer_varios = original
+        L.leer_varios, L._abrir, L.__file__, sys.executable = original, abrir, archivo, ejecutable
     assert len(con) == 10 and con[0][1] == "Rojas" and any(x[5] for x in con), con
 
 
@@ -273,6 +298,48 @@ def prueba_se_puede_buscar_mientras_lee(tmp):
         hilo.join(10)
         B.leer = original
     assert b.buscar("memoria")[1] == 1
+    b.cerrar()
+
+
+def prueba_dos_a_la_vez_leen_una_vez(tmp):
+    """Biblioteca y Verificar pueden pedir a la vez que se ponga al día."""
+    for n in "ab":
+        doc(tmp / "docs", n, [t(UNO, 0)], AUTOR)
+    leidos, original = [], B.leer
+
+    def lento(*a):
+        leidos.append(a)
+        time.sleep(0.2)
+        return original(*a)
+
+    def indexar():
+        b = B.Biblioteca(tmp / "b.db")
+        b.actualizar([tmp / "docs"], usar_zotero=False)
+        b.cerrar()
+    B.leer = lento
+    try:
+        hilos = [threading.Thread(target=indexar) for _ in range(2)]
+        for h in hilos:
+            h.start()
+        for h in hilos:
+            h.join(20)
+    finally:
+        B.leer = original
+    assert len(leidos) == 2, leidos
+
+
+def prueba_guardar_a_medias_se_deshace(tmp):
+    doc(tmp / "docs", "a", [t(UNO, 0)], AUTOR)
+    b = B.Biblioteca(tmp / "b.db")
+    b.actualizar([tmp / "docs"], usar_zotero=False)
+    doc(tmp / "docs", "a", [t(DOS, 0), t(UNO, 1)], AUTOR)
+    original = B.leer
+    B.leer = lambda *a: dict(original(*a), filas=[("suelto", 1)])      # fila incompleta: falla al insertar
+    try:
+        assert len(b.actualizar([tmp / "docs"], usar_zotero=False)[2]) == 1
+    finally:
+        B.leer = original
+    assert not b.db.in_transaction and b.buscar("guerra")[1] == 1
     b.cerrar()
 
 

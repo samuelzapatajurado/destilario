@@ -44,7 +44,8 @@ TOPE_JSON = 18_000          # caracteres por respuesta
 MAX_PAGINAS = 5
 ARMANDO = "El índice todavía se está armando: puede faltar información. Repite la consulta en un momento."
 
-if os.path.normcase(str(INDICE.resolve())) == os.path.normcase(str(N.INDICE.resolve())):
+# La carpeta entera, no solo el archivo: al ponerse al día borra ahí los índices viejos.
+if os.path.normcase(str(DATOS.resolve())) == os.path.normcase(str(N.DATOS_DIR.resolve())):
     sys.exit("MCP_APPS_DATOS apunta a los datos de la app: elige otra carpeta.")
 
 
@@ -105,9 +106,6 @@ def _poner_al_dia():
             try:
                 b = biblioteca.Biblioteca(INDICE)
                 try:
-                    # Candado propio: con el compartido, abrir otra Biblioteca
-                    # esperaría a que termine de indexar. Entre procesos ya está el archivo.
-                    b._lock = threading.RLock()
                     _copiar_manual(b)
                     raices = [Path(c["ruta"]) for c in carpetas]
                     _, _, fallos = b.actualizar(raices, usar_zotero=bool(cfg.get("zotero", True)))
@@ -322,11 +320,7 @@ def buscar_en_biblioteca(
     try:
         if documento.strip():
             elegido = _elegir(b, documento, aviso)
-            # buscar() no filtra por documento: se piden todos y se apartan los suyos.
-            todos = b.buscar(consulta, tope=10**9, por_documento=10**9)[0]
-            filas = [r for r in todos if r["doc"] == elegido["id"]]
-            np, nd = len(filas), int(bool(filas))
-            filas = filas[:tope]
+            filas, np, nd = b.buscar(consulta, tope=tope, por_documento=tope, doc=elegido["id"])
         else:
             filas, np, nd = b.buscar(consulta, tope=tope)
     finally:

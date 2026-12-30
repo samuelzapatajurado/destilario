@@ -9,8 +9,6 @@ Uso, con el Python del motor:
 
     C:\\Herramientas\\mineru4\\.venv\\Scripts\\python.exe prueba_paginas.py
 """
-import importlib.machinery
-import importlib.util
 import json
 import sys
 import tempfile

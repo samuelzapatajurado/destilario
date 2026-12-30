@@ -16,7 +16,6 @@ Un PDF escaneado no trae texto, y entonces aquí no hay con qué comparar.
 Lo usan la Biblioteca (documentos ya convertidos) y mineru_v4 (los nuevos). No importa
 nada del motor.
 """
-from collections import Counter
 import re
 import threading
 import unicodedata
@@ -63,17 +62,16 @@ def letras(texto):
 _LETRAS_DE = {}
 
 
-def pegar(texto):
-    """(letras(texto), a qué posición del texto corresponde cada una). Es mucho más lenta."""
-    salida, donde = [], []
+def posiciones(texto):
+    """A qué posición del texto corresponde cada una de letras(texto). Es mucho más lenta."""
+    donde = []
     for i, c in enumerate(texto):
         x = _LETRAS_DE.get(c)
         if x is None:
             x = _LETRAS_DE[c] = letras(c)
-        if x:
-            salida.append(x)
-            donde.extend([i] * len(x))
-    return "".join(salida), donde
+        for _ in x:
+            donde.append(i)
+    return donde
 
 
 class Pdf:
@@ -134,7 +132,7 @@ def ubicar(texto, pagina, pdf, puede_cruzar=True):
         return [], False
     if k in pdf.pegada(pagina):
         return [], True
-    donde = pegar(texto)[1]
+    donde = posiciones(texto)
     # Los comienzos de palabra, en la numeración de k.
     comienzos = [i for i in range(len(k)) if donde[i] == 0 or
                  (i and donde[i] != donde[i - 1] and texto[donde[i] - 1].isspace())]
@@ -212,9 +210,9 @@ _RE_PARTIDA = re.compile(r"(?<![\w-])([^\W\d_]+)- ([^\W\d_]+)")
 
 def vocabulario(textos):
     """Las palabras del documento, sin contar los pedazos de las partidas."""
-    v = Counter()
+    v = set()
     for t in textos:
-        v.update(re.findall(r"[^\W\d_]+", _RE_PARTIDA.sub(" ", t).lower()))
+        v.update(re.findall(r"[^\W\d_]+", (_RE_PARTIDA.sub(" ", t) if "- " in t else t).lower()))
     return v
 
 
