@@ -14,10 +14,10 @@ Ningún documento sale de tu computador. No requiere cuentas, suscripciones ni c
    - Convierte PDF, DOCX, PPTX, XLSX e imágenes mediante el motor aislado **MinerU 4** (acelerado por GPU NVIDIA con respaldo automático por CPU).
    - Permite convertir **solo un rango de páginas** de un libro conservando la numeración real del libro.
    - Divide libros largos (80 páginas o más) por tramos automáticamente para no agotar la memoria del equipo ni de la tarjeta gráfica.
-   - Prepara el Markdown con marcas de página impresa (`<!-- p. 11 del PDF; p. 387 impresa -->`), recupera notas al pie, limpia portadas de editoriales y encabezados repetidos, nombra las figuras de forma legible y completa autores, año y revista desde **Zotero** (leyendo una copia sin tocar tu base) o, solo si lo activas, por DOI en Crossref.
+   - Prepara el Markdown con marcas de página impresa (`<!-- p. 11 del PDF; p. 387 impresa -->`), también dentro del párrafo que cruza de una página a otra, recupera notas al pie, limpia portadas de editoriales y encabezados repetidos, nombra las figuras de forma legible y completa autores, año y revista desde **Zotero** (leyendo una copia sin tocar tu base) o, solo si lo activas, por DOI en Crossref.
 2. **Biblioteca (buscar pasajes y citar en APA)**
    - Índice local SQLite FTS5 sobre todo lo convertido (compatible también con las carpetas de [Audiolector](https://github.com/samuelzapatajurado/audiolector)).
-   - Copia el pasaje literal con su cita APA y su página impresa (o avisa claramente si falta el número impreso o el autor/año; **nunca inventa datos**).
+   - Copia el pasaje literal con su cita APA y la página impresa donde está ese pasaje, o las dos si cruza de una a otra (`pp. 508-509`); avisa si la página no se pudo comprobar o si falta el número impreso, el autor o el año. **Nunca inventa datos**.
    - Catálogo integrado con filtro **Faltan autor o año**, edición rápida con **Guardar y siguiente**, y gestor de carpetas indexadas.
 3. **Verificar citas**
    - Analiza escritos en Word (`.docx`), PDF, Markdown o texto plano y compara cada cita textual con la obra correspondiente de tu Biblioteca.

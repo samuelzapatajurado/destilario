@@ -25,9 +25,10 @@ Y como estas carpetas terminan en un vault de Obsidian, ademas:
     pone el titulo de nombre a la carpeta y a sus archivos. No depende de
     Zotero ni de internet: si el PDF no trae titulo, el nombre no cambia.
 
-Limite conocido: MinerU une en un solo parrafo el que empieza en una pagina y
-termina en la siguiente, y lo anota entero en la primera. La marca de pagina
-va entonces al comienzo del primer parrafo que nace en la pagina nueva.
+MinerU une en un solo parrafo el que empieza en una pagina y termina en la
+siguiente. La marca de pagina va al comienzo del primer parrafo que nace en la
+pagina nueva, y dentro del que cruza va otra ("sigue en p. 2") en la palabra
+exacta (desde el 2026-12-30: mineru_v4 la anota en "saltos").
 
 Uso desde consola, para carpetas ya convertidas:
 
@@ -221,13 +222,24 @@ def _peso(b):
     return n
 
 
-def inicios_de_pagina(md, bloques):
+def _saltos_de(b):
+    """[(texto que hay justo despues del salto, pagina)] de un bloque que cruza."""
+    items = b.get("list_items")
+    textos = [b.get("text")] + (items if isinstance(items, list) else [])
+    return [(textos[n][pos:], _pagina(b) + mas) for n, pos, mas in b.get("saltos") or []
+            if n < len(textos) and isinstance(textos[n], str) and _pagina(b)]
+
+
+def inicios_de_pagina(md, bloques, cruces=None):
     """Posiciones del Markdown donde empieza cada pagina: [(posicion, pagina)].
 
     Se recorren los bloques en orden y se busca cada uno a partir del anterior.
     La busqueda no pasa de una ventana proporcional a lo que quedo sin
     encontrar: asi un bloque que el motor dejo fuera del Markdown no arrastra
     la marca hasta una frase parecida varias paginas mas abajo.
+
+    En la lista cruces, si se da, deja los puntos donde un parrafo cambia de
+    pagina por dentro: [(posicion, pagina)].
     """
     marcas = []
     cursor = 0
@@ -247,6 +259,10 @@ def inicios_de_pagina(md, bloques):
             continue
         inicio, fin = tramo
         cursor = fin
+        for sigue, p in _saltos_de(b) if cruces is not None else ():
+            pos = md.find(sigue[:80], inicio, inicio + 2 * _peso(b) + 400)
+            if pos > inicio:
+                cruces.append((pos, p))
         # Solo se encontro el comienzo del bloque: el resto de su texto (una
         # lista de veinte referencias, por ejemplo) sigue por delante.
         pendiente = _peso(b)
@@ -258,15 +274,17 @@ def inicios_de_pagina(md, bloques):
 
 
 def _texto_marca(p, impresas):
-    if p in impresas:
-        return f"<!-- p. {p} del PDF; p. {impresas[p]} impresa -->"
-    return f"<!-- p. {p} del PDF -->"
+    return f"<!-- {_que_pagina(p, impresas)} -->"
+
+
+def _que_pagina(p, impresas):
+    return f"p. {p} del PDF" + (f"; p. {impresas[p]} impresa" if p in impresas else "")
 
 
 def notas_al_pie(bloques):
     """Las notas al pie de cada pagina: {pagina: [texto, ...]}.
 
-    El motor las detecta y las deja fuera del Markdown. A veces son relleno
+    El motor las detecta y las deja aparte (ver sin_notas_del_motor). A veces son relleno
     (la direccion del autor), pero a veces dicen lo que el texto no: en la
     Resolucion 1784, una define que es una editorial depredadora.
     """
@@ -276,6 +294,19 @@ def notas_al_pie(bloques):
         if b.get("type") == "page_footnote" and es_nota(t):
             notas.setdefault(_pagina(b) or 1, []).append(re.sub(r"\s*\n\s*", " ", t.strip()))
     return notas
+
+
+_RE_NOTA_DEL_MOTOR = re.compile(r'^<small><span class="docvortex-page-footnote"[^>\n]*>.*</span></small>[ \t]*\n*', re.M)
+
+
+def sin_notas_del_motor(md, bloques):
+    """Quita las notas al pie que el motor 4.4 deja en el Markdown con codigo HTML.
+
+    El pulido las pone limpias al final de su pagina: sin esto quedaban dos veces, y
+    volvian los avisos de copyright. Solo se quitan si estan tambien en los bloques."""
+    if not any(b.get("type") == "page_footnote" for b in bloques):
+        return md
+    return _RE_NOTA_DEL_MOTOR.sub("", md)
 
 
 def es_nota(texto):
@@ -317,11 +348,12 @@ def _texto_notas(textos):
     return "".join(f"> Nota al pie: {t}\n\n" for t in textos)
 
 
-def poner_marcas(md, marcas, impresas, notas=None):
+def poner_marcas(md, marcas, impresas, notas=None, cruces=()):
     """Escribe las marcas de pagina y, al final de cada pagina, sus notas al pie.
 
     Las notas de una pagina van justo antes de la marca de la siguiente que
-    tenga marca; las de las ultimas paginas, al final del documento.
+    tenga marca; las de las ultimas paginas, al final del documento. Los cruces
+    son los cambios de pagina a mitad de parrafo, que no lo parten.
     """
     notas = dict(notas or {})
     marcas = sorted(marcas)
@@ -331,8 +363,11 @@ def poner_marcas(md, marcas, impresas, notas=None):
         antes_de[p] = [t for q in previas for t in notas.pop(q)]
     cola = [t for q in sorted(notas) for t in notas[q]]
 
-    for pos, p in reversed(marcas):
+    for pos, p, dentro in sorted([(*m, False) for m in marcas] + [(*c, True) for c in cruces], reverse=True):
         antes = md[:pos]
+        if dentro:
+            md = f"{antes}<!-- sigue en {_que_pagina(p, impresas)} --> {md[pos:]}"
+            continue
         if antes and not antes.endswith("\n\n"):
             antes = antes.rstrip("\n") + "\n\n"
         md = antes + _texto_notas(antes_de[p]) + _texto_marca(p, impresas) + "\n\n" + md[pos:]
@@ -477,6 +512,12 @@ def datos_del_pdf(ruta):
     return datos
 
 
+def titulo_limpio(titulo):
+    """El titulo sin la llamada de nota que le cuelga: "... conductual\\*"."""
+    t = re.sub(r"\\([_*#\[\]])", r"\1", titulo or "")
+    return re.sub(r"[\s*†‡§]+$", "", t)
+
+
 def titulo_confirmado(titulo, md):
     """El titulo del PDF solo vale si de verdad aparece al comienzo del texto.
 
@@ -493,8 +534,8 @@ def titulo_confirmado(titulo, md):
     for renglon in md[:10000].split("\n"):
         r = _plano(re.sub(r"^#{1,6}[ \t]+", "", renglon))
         if 12 <= len(r) <= 400 and _clave(r).startswith(c):
-            return r
-    return t if c in _clave(md[:10000]) else ""
+            return titulo_limpio(r)
+    return titulo_limpio(t) if c in _clave(md[:10000]) else ""
 
 
 # ----------------------------------------------------------------------
@@ -692,7 +733,7 @@ def titulo_del_texto(bloques):
         palabras = len(t.split())
         if palabras < 2 or palabras > 40 or len(t) < 8 or es_membrete(t):
             continue
-        return t
+        return titulo_limpio(t)
     return ""
 
 
@@ -872,7 +913,7 @@ def _rango(impresas):
     return str(nums[0]) if min(nums) == max(nums) else f"{min(nums)}-{max(nums)}"
 
 
-def encabezado(datos, hay_marcas, hay_impresas, hay_imagenes, hay_notas=False):
+def encabezado(datos, hay_marcas, hay_impresas, hay_imagenes, hay_notas=False, hay_cruces=False):
     renglones = ["---"]
     for clave, valor in datos:
         if valor in (None, ""):
@@ -892,8 +933,12 @@ def encabezado(datos, hay_marcas, hay_impresas, hay_imagenes, hay_notas=False):
         if hay_impresas:
             guia.append('Si trae "p. M impresa", ese es el número que lleva la página en la '
                         "publicación, y es el que se usa para citar.")
-        guia.append("Un párrafo que empieza en una página y termina en la siguiente queda "
-                    "completo bajo la marca de la primera.")
+        if hay_cruces:
+            guia.append('Si un párrafo cruza de página, la marca "sigue en p. N" está en el punto '
+                        "exacto: lo que va después de ella ya es de esa página.")
+        else:
+            guia.append("Un párrafo que empieza en una página y termina en la siguiente queda "
+                        "completo bajo la marca de la primera.")
     if hay_notas:
         guia.append('Los renglones que empiezan por "> Nota al pie:" son las notas al pie de la '
                     "página que acaba de terminar.")
@@ -1055,6 +1100,7 @@ def pulir(carpeta, origen=None, calidad=None, version=None, fecha=None, pdf=None
         r["motivo"] = "ya estaba preparado"
         return r
 
+    md = sin_notas_del_motor(md, bloques)
     paginas = [p for p in (_pagina(b) for b in bloques) if p]
     total = max(paginas) if paginas else 0
     impresas = paginas_impresas(bloques)
@@ -1062,12 +1108,16 @@ def pulir(carpeta, origen=None, calidad=None, version=None, fecha=None, pdf=None
 
     # En un documento de una sola pagina (o de Word, que no tiene paginas
     # fijas) las marcas no dicen nada.
-    marcas = inicios_de_pagina(md, bloques) if total > 1 else []
+    cruces = []
+    marcas = inicios_de_pagina(md, bloques, cruces) if total > 1 else []
     entero = md
     md, marcas, cita_portada = quitar_portada(md, marcas, bloques)
     portada = md is not entero
+    # La portada se corta por delante: lo demas corre lo mismo.
+    corre = len(md) - len(entero)
+    cruces = [(pos + corre, p) for pos, p in cruces if not marcas or pos + corre >= marcas[0][0]]
     notas = notas_al_pie(bloques)
-    md = poner_marcas(md, marcas, impresas, notas)
+    md = poner_marcas(md, marcas, impresas, notas, cruces)
     md, enlaces = aplicar_imagenes(md, plan)
     # Despues de las marcas: si un encabezado era lo primero de su pagina, la
     # marca se queda y solo sale el encabezado.
@@ -1143,7 +1193,7 @@ def pulir(carpeta, origen=None, calidad=None, version=None, fecha=None, pdf=None
         (MARCA, True),
     ]
     md = encabezado(datos, bool(marcas), bool(impresas), any(not f["icono"] for f in plan),
-                    bool(r["notas"])) + md
+                    bool(r["notas"]), bool(cruces)) + md
 
     # Los nombres viejos son codigos unicos de 64 letras: cambiarlos como texto
     # en cada .json conserva el formato del archivo y alcanza tambien a los

@@ -32,10 +32,47 @@ def texto(contenido, sigue=False, **mas):
 def prueba_parrafo_que_cruza_de_pagina():
     from mineru.render import RenderFormat, render
     m = documento([[texto("Los otros a menudo dicen")], [texto("tonterias, y es cierto.", True), texto("Otro.")]])
-    c = render(V.parrafos_enteros(m), RenderFormat.CONTENT_LIST)
+    c = V.anotar_saltos(render(V.parrafos_enteros(m), RenderFormat.CONTENT_LIST))
     assert [(b["text"], b["page_idx"]) for b in c] == [
         ("Los otros a menudo dicen tonterias, y es cierto.", 0), ("Otro.", 1)], c
     assert len(render(m, RenderFormat.CONTENT_LIST)) == 3, "el original no se toca"
+    assert [b["saltos"] for b in c] == [[[0, len("Los otros a menudo dicen "), 1]], []], c
+
+
+def saltos(paginas):
+    from mineru.render import RenderFormat, render
+    c = V.anotar_saltos(render(V.parrafos_enteros(documento(paginas)), RenderFormat.CONTENT_LIST))
+    assert not V._RE_SALTO.search(str(c))
+    return c
+
+
+def prueba_saltos_de_pagina():
+    """Tres paginas, una palabra partida, y una columna, que no es cambio de pagina."""
+    c = saltos([[texto("Empieza en una colum-"), texto("na y sigue aqu\u00ed con la conduc-", True)],
+                [texto("tual, que ocupa toda la hoja", True)], [texto("hasta la tercera.", True)]])
+    t = "Empieza en una columna y sigue aqu\u00ed con la conductual, que ocupa toda la hoja hasta la tercera."
+    assert len(c) == 1 and c[0]["text"] == t, c
+    assert [(t[pos:pos + 5], mas) for _, pos, mas in c[0]["saltos"]] == [("que o", 1), ("hasta", 2)], c
+
+
+def prueba_salto_en_una_lista():
+    lista = {"type": "list", "index": 0, "bbox": [.1, .1, .9, .2], "content": [texto("Uno."), texto("Dos que sigue")]}
+    c = saltos([[lista], [texto("en la otra hoja.", True)]])
+    assert c[0]["list_items"][1].endswith("Dos que sigue en la otra hoja."), c
+    n, pos, mas = c[0]["saltos"][0]
+    assert (n, mas, c[0]["list_items"][1][pos:]) == (2, 1, "en la otra hoja."), c
+
+
+def prueba_corrige_la_lectura():
+    from destilario import cotejo
+    pdf = cotejo.Pdf(None)
+    pdf.crudas = ["Amanda Rojas\nun an\u00e1lisis"]
+    d = {"pages": [{"page_idx": 0, "blocks": [
+        {"type": "text", "content": [{"type": "text", "content": x}]}
+        for x in ("manda Rojas", "un an\u00e1- lisis", "el an\u00e1lisis \u2013al menos- no")]}]}
+    V.corregir_lectura(d, pdf)
+    assert [x["content"] for x in V.textos_sueltos(d)] == \
+        ["Amanda Rojas", "un an\u00e1lisis", "el an\u00e1lisis \u2013al menos- no"], d
 
 
 def prueba_figuras_por_contenido():

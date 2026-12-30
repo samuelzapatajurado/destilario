@@ -45,7 +45,7 @@ Al abrir Destilario por primera vez, si aún no existen esos archivos pero exist
 - Al terminar, el panel derecho muestra la **Hoja de lectura** (con figuras, tablas, fórmulas y notas al pie) o el **Markdown** crudo, con botones **Copiar texto** y **Abrir carpeta**.
 
 ### 2. Biblioteca
-- **Buscar pasajes:** busca palabras, prefijos o frases exactas entre comillas en todo lo convertido por Destilario y Audiolector. Copia el pasaje literal con su cita APA y su página impresa (o avisa si falta autor/año o página impresa; nunca los inventa).
+- **Buscar pasajes:** busca palabras, prefijos o frases exactas entre comillas en todo lo convertido por Destilario y Audiolector. Copia el pasaje literal con su cita APA y la página impresa donde está ese pasaje, o las dos si cruza de una a otra (`pp. 508-509`). Avisa si falta autor, año o página impresa, o si la página no se pudo comprobar; nunca los inventa.
 - **Documentos (catálogo):** lista todas las obras indexadas, permite filtrar por **Faltan autor o año**, y editar metadatos rápido con **Guardar y siguiente**.
 - **Carpetas:** muestra las carpetas automáticas y permite añadir o quitar carpetas extra de la Biblioteca.
 - `del_nombre()` reconoce patrones como `Bhaskar, R. (2008) - ...`, `Han_2022_-_...`, `Canino_y_Alegria_2008_-_...`, `Lopez-Mallama_et_al_2026_-_...` y `Perez_Almonacid_2022_...`.

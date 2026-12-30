@@ -12,6 +12,8 @@ escritos a mano, porque se rehace solo.
 Reglas:
   - Nunca se inventa una página. Si no se conoce la impresa, la cita dice
     "p. 12 del PDF" y la ventana lo advierte.
+  - La página es la del pasaje, no la del comienzo del párrafo: de cada párrafo
+    que cruza de página se guarda en qué palabra cambia (ver cotejo.py).
   - Nunca se inventa un autor. Salen del encabezado del .md, de Zotero, del
     nombre del archivo si sigue un patrón inequívoco de autor y año, o de lo
     que escriba la persona.
@@ -19,6 +21,7 @@ Reglas:
 Uso desde consola:  python -m destilario.biblioteca CARPETA [CARPETA...] --buscar "texto"
 """
 
+from collections import Counter
 import html
 import json
 import os
@@ -28,10 +31,10 @@ import sqlite3
 import threading
 import unicodedata
 
-from destilario import identidad, pulido
+from destilario import cotejo, identidad, pulido
 
 SUFIJO = "_content_list.json"
-VERSION_INDICE = 3          # subirlo obliga a reindexar (conservando tabla manual)
+VERSION_INDICE = 4          # subirlo obliga a reindexar (conservando tabla manual)
 PROFUNDIDAD = 3             # carpetas hacia adentro que se miran
 NO_ENTRAR = {"images", "node_modules", "__pycache__", "venv", ".venv", ".git", "version_anterior"}
 TIPOS = {"text", "list", "page_footnote"}      # "ref_text" no: es obra de otros
@@ -265,6 +268,22 @@ def del_nombre(nombre):
     return "", None
 
 
+def con_tildes(autores, bloques):
+    """"Munoz", del nombre de un archivo, como lo escribe el documento: "Muñoz"."""
+    primera = min((p for p in map(pulido._pagina, bloques) if p), default=1)
+    vistas = {}
+    for b in bloques:
+        if (pulido._pagina(b) or primera) <= primera + 1:
+            for w in re.findall(r"[^\W\d_]+", limpio(b.get("text"))):
+                if w[0].isupper():
+                    vistas.setdefault(plano(w), Counter())[w.capitalize() if w.isupper() else w] += 1
+
+    def una(m):
+        como = vistas.get(plano(m.group()))
+        return como.most_common(1)[0][0] if como and m.group()[0].isupper() else m.group()
+    return re.sub(r"[^\W\d_]{3,}", una, autores)
+
+
 def quien_y_cuando(doc):
     """"Halperin et al., 2013". Vacío si falta el autor o el año."""
     ap = apellidos_de(doc.get("autores"))
@@ -279,8 +298,38 @@ def quien_y_cuando(doc):
     return f"{quien}, {doc['anio']}"
 
 
+def tramos(r):
+    """[(comienzo, página, impresa)]: por qué páginas va pasando un párrafo."""
+    return [(0, r["pagina"], r["impresa"])] + [tuple(c) for c in json.loads(r["cortes"] or "[]")]
+
+
+def situar(r, trozo, desde=None):
+    """El párrafo con la página en que está ese trozo suyo: "pagina" y "hasta"."""
+    a = max(0, r["texto"].find(trozo)) if desde is None else desde
+    z, todos = a + len(trozo), tramos(r)
+    suyos = [t for t, sigue in zip(todos, todos[1:] + [(z + 1, 0, "")]) if t[0] < max(z, a + 1) and sigue[0] > a]
+    (_, p, imp), (_, q, imq) = suyos[0], suyos[-1]
+    return dict(r, pasaje=trozo, pagina=p, impresa=imp, hasta=q, impresa_hasta=imq)
+
+
+def rango(a, b):
+    return f"{a}-{b}" if a and b and a != b else str(a)
+
+
 def pagina_en_texto(r):
-    return f"p. {r['impresa']}" if r.get("impresa") else f"p. {r['pagina']} del PDF"
+    """"p. 508", "pp. 508-509" o, sin número impreso, "p. 8 del PDF"."""
+    a, b = r["pagina"], r.get("hasta") or r["pagina"]
+    del_pdf = not r.get("impresa") or (a != b and not r.get("impresa_hasta"))
+    varias = a != b
+    if not del_pdf:
+        a, b = r["impresa"], r["impresa_hasta"] if varias else r["impresa"]
+    return ("pp. " if varias else "p. ") + rango(a, b) + (" del PDF" if del_pdf else "")
+
+
+def esta_en(r):
+    """"la p. 508" o "las pp. 508-509"."""
+    p = pagina_en_texto(r)
+    return ("las " if p.startswith("pp.") else "la ") + p
 
 
 def cita(r):
@@ -299,7 +348,7 @@ def cita(r):
 def con_cita(r, consulta):
     """El pasaje literal con su cita. Desde 40 palabras APA pide bloque aparte,
     sin comillas y con la cita después del punto."""
-    t = pasaje(r["texto"], consulta)
+    t = r.get("pasaje") or pasaje(r["texto"], consulta)
     if len(t.split()) >= 40:
         return f"{t} {cita(r)}"
     # Las comillas de dentro pasan a sencillas: las de fuera son las de la cita.
@@ -328,6 +377,100 @@ def _encabezado(md):
                 valor = valor.strip('"')
         datos[clave.strip()] = valor
     return datos
+
+
+# Un párrafo que acaba así ya terminó: el de la página siguiente es otro.
+_RE_TERMINADO = re.compile(r"[.!?:;…][\"”»’)\]]*\d{0,3}$")
+_RE_TRAMO = re.compile(r"(\d+)-(\d+)")
+
+
+def _leer_parrafos(bloques):
+    """Los párrafos citables, y None donde un título o las referencias cortan el hilo.
+    Las conversiones desde el 2026-12-30 traen en "saltos" dónde cambia la página:
+    [cuál texto del bloque, posición, páginas más allá]."""
+    salida = []
+    for b in bloques:
+        p = pulido._pagina(b)
+        if b.get("type") not in TIPOS or p is None or b.get("text_level"):
+            if b.get("text_level") or b.get("type") == "ref_text":
+                salida.append(None)
+            continue
+        textos = [b.get("text")] + (b.get("list_items") if isinstance(b.get("list_items"), list) else [])
+        for n, crudo in enumerate(textos):
+            t = limpio(crudo)
+            if not t:
+                continue
+            cortes = []
+            for cual, pos, mas in b.get("saltos") or []:
+                if cual == n:
+                    antes = limpio(crudo[:pos])
+                    c = cotejo.inicio_de_palabra(t, len(antes) + 1 if antes else 0)
+                    if c is not None:
+                        cortes.append((c, p + mas))
+            salida.append(dict(texto=t, pagina=p, cortes=cortes, dudosa=0,
+                               principal=b["type"] != "page_footnote"))
+    return salida
+
+
+def _motor_que_no_une(parrafos):
+    """El motor rápido de Audiolector no une nada entre páginas: muchas empiezan en
+    minúscula, a mitad de frase. Ahí la página de cada párrafo ya es exacta."""
+    primeros, previa = [], None
+    for u in parrafos:
+        if u and u["principal"]:
+            if previa and u["pagina"] > previa:
+                primeros.append(u["texto"][0].islower())
+            previa = u["pagina"]
+    return len(primeros) >= 3 and sum(primeros) >= 0.25 * len(primeros)
+
+
+def _cotejar(parrafos, abrir_pdf):
+    """Pone a cada párrafo dónde cambia de página, según el texto del PDF. Lo que no
+    se pudo comprobar y puede estar mal queda como dudoso."""
+    suyos = [u for u in parrafos if u]
+    palabras = cotejo.vocabulario(u["texto"] for u in suyos)
+    for u in suyos:
+        u["texto"] = cotejo.unir_partidas(u["texto"], palabras)
+    ultimos = {u["pagina"]: u for u in suyos if u["principal"]}
+    if len(ultimos) < 2:
+        return
+    pdf, fin = abrir_pdf(), max(ultimos)
+    if not len(pdf) and _motor_que_no_une(parrafos):
+        return
+    for u in suyos:
+        cruzable = ultimos.get(u["pagina"]) is u and u["pagina"] < fin
+        u["texto"] = cotejo.con_iniciales(u["texto"], u["pagina"], pdf)
+        u["cortes"], seguro = cotejo.ubicar(u["texto"], u["pagina"], pdf, cruzable)
+        u["dudosa"] = int(cruzable and not seguro and not u["cortes"])
+
+
+def _unir_entre_paginas(parrafos):
+    """Une los dos pedazos de una frase que el motor dejó sueltos a lado y lado de un
+    cambio de página, para poder encontrarla y copiarla entera."""
+    salida, previa = [], None
+    palabras = cotejo.vocabulario(u["texto"] for u in parrafos if u)
+    for u in parrafos:
+        if u is None:
+            previa = None
+            continue
+        if not u["principal"]:
+            salida.append(u)
+            continue
+        fin = previa and (previa["cortes"][-1][1] if previa["cortes"] else previa["pagina"])
+        if (previa and u["pagina"] == fin + 1 and u["texto"][0].islower()
+                and not _RE_TERMINADO.search(previa["texto"])):
+            suelto = f"{previa['texto']} {u['texto']}"
+            junto = cotejo.unir_partidas(suelto, palabras)
+            corre = len(junto) - len(u["texto"])
+            pos = cotejo.inicio_de_palabra(junto, corre)
+            if pos is not None:
+                previa["cortes"].append((pos, u["pagina"]))
+            previa["cortes"] += [(c + corre, p) for c, p in u["cortes"]]
+            previa.update(texto=junto, dudosa=u["dudosa"])
+            continue
+        salida.append(u)
+        previa = u
+    return salida
 
 
 def conversiones(raices):
@@ -364,6 +507,12 @@ class Biblioteca:
         self.db.row_factory = sqlite3.Row
         with self._lock:
             if self.ruta != ":memory:":
+                try:                    # un índice anterior al 2026-12-30: se rehace solo
+                    if self.db.execute("SELECT 1 FROM sqlite_master WHERE name = 'parrafos' "
+                                       "AND sql NOT LIKE '%cortes%'").fetchone():
+                        self.db.executescript("BEGIN; DROP TABLE parrafos; DROP TABLE IF EXISTS docs; COMMIT;")
+                except sqlite3.OperationalError:
+                    pass
                 try:
                     self.db.execute("PRAGMA journal_mode=WAL;")
                     self.db.execute("PRAGMA busy_timeout=15000;")
@@ -377,6 +526,7 @@ class Biblioteca:
                     json TEXT PRIMARY KEY, autores TEXT, anio TEXT);
                 CREATE VIRTUAL TABLE IF NOT EXISTS parrafos USING fts5(
                     texto, doc UNINDEXED, pagina UNINDEXED, impresa UNINDEXED,
+                    cortes UNINDEXED, dudosa UNINDEXED,
                     tokenize='unicode61 remove_diacritics 2');""")
             self.db.commit()
 
@@ -425,6 +575,17 @@ class Biblioteca:
             return propio
         return next(iter(sorted(ruta.parent.glob("*.md"))), None)
 
+    @staticmethod
+    def _pdf_de(ruta, datos, ultima):
+        """El PDF que quedó junto a la conversión, para cotejar; vacío si no hay o si sus
+        páginas no son las de los párrafos."""
+        nombre = ruta.name[:-len(SUFIJO)]
+        copia = next((c for c in (ruta.with_name(nombre + "_layout.pdf"), ruta.with_name(nombre + "_origin.pdf"))
+                      if c.is_file()), None)
+        tramo = _RE_TRAMO.fullmatch(str(datos.get("paginas_convertidas", "")))
+        pdf = cotejo.Pdf(copia, int(tramo.group(1)) - 1 if tramo else 0)
+        return pdf if ultima - pdf.desfase <= len(pdf) else cotejo.Pdf(None)
+
     def _olvidar(self, ident):
         self.db.execute("DELETE FROM parrafos WHERE doc = ?", (ident,))
         self.db.execute("DELETE FROM docs WHERE id = ?", (ident,))
@@ -437,7 +598,7 @@ class Biblioteca:
         impresas = pulido.paginas_impresas(bloques)
         datos = _encabezado(md) if md else {}
         nombre = ruta.name[:-len(SUFIJO)]
-        titulo = limpio(datos.get("titulo", "")) or nombre
+        titulo = pulido.titulo_limpio(limpio(datos.get("titulo", ""))) or nombre
         autores, anio = datos.get("autores", ""), str(datos.get("anio", "") or "")
         if not (autores and anio):
             ficha = identidad.ficha_de(datos.get("doi", ""), titulo, usar_zotero=usar_zotero)
@@ -447,7 +608,7 @@ class Biblioteca:
             for candidato in (nombre, ruta.parent.name, datos.get("origen", "")):
                 a, n = del_nombre(candidato)
                 if a and n:
-                    autores, anio = a, str(n)
+                    autores, anio = con_tildes(a, bloques), str(n)
                     break
         viejo = self.db.execute("SELECT id FROM docs WHERE json = ?", (str(ruta),)).fetchone()
         if viejo:
@@ -458,16 +619,21 @@ class Biblioteca:
             "VALUES(?,?,?,?,?,?,?,?)",
             (str(ruta), str(ruta.parent), str(md or ""), titulo, autores, anio, sello,
              len(paginas))).lastrowid
+        parrafos = _leer_parrafos(bloques)
+        if not any("saltos" in b for b in bloques):
+            _cotejar(parrafos, lambda: self._pdf_de(ruta, datos, max(paginas)))
         filas = []
-        for b in bloques:
-            p = pulido._pagina(b)
-            if b.get("type") not in TIPOS or p is None or b.get("text_level"):
+        for u in _unir_entre_paginas(parrafos):
+            t, p, cortes = u["texto"], u["pagina"], u["cortes"]
+            if len(t) < 3 or _RE_REFERENCIA.match(t) or es_sumario(t):
                 continue
-            textos = [b.get("text")] + (b.get("list_items") if isinstance(b.get("list_items"), list) else [])
-            for t in map(limpio, textos):
-                if len(t) >= 3 and not _RE_REFERENCIA.match(t) and not es_sumario(t):
-                    filas.append((t, ident, p, impresas.get(p, "")))
-        self.db.executemany("INSERT INTO parrafos(texto, doc, pagina, impresa) VALUES(?,?,?,?)", filas)
+            while cortes and cortes[0][0] == 0:
+                p, cortes = cortes[0][1], cortes[1:]
+            filas.append((t, ident, p, impresas.get(p, ""),
+                          json.dumps([(c, q, impresas.get(q, "")) for c, q in cortes]) if cortes else "",
+                          u["dudosa"]))
+        self.db.executemany("INSERT INTO parrafos(texto, doc, pagina, impresa, cortes, dudosa) "
+                            "VALUES(?,?,?,?,?,?)", filas)
         self.db.commit()
 
     # ---- preguntar ----
@@ -518,7 +684,7 @@ class Biblioteca:
     def buscar(self, consulta, tope=60, por_documento=8):
         """(resultados, total de párrafos, total de documentos). Los mejores
         primero y no más de unos pocos por documento, para que un libro de 500
-        páginas no tape a los demás."""
+        páginas no tape a los demás. La página es la del pasaje que se copia."""
         q = consulta_fts(consulta)
         if not q:
             return [], 0, 0
@@ -526,14 +692,14 @@ class Biblioteca:
                             "WHERE parrafos MATCH ?", (q,)).fetchone()
         salida, usados = [], {}
         for r in self.db.execute(
-                """SELECT p.texto, p.pagina, p.impresa, d.id doc, d.json, d.carpeta, d.md, d.titulo,
+                """SELECT p.texto, p.pagina, p.impresa, p.cortes, p.dudosa, d.id doc, d.json, d.carpeta, d.md, d.titulo,
                           COALESCE(m.autores, d.autores) autores, COALESCE(m.anio, d.anio) anio
                    FROM parrafos p JOIN docs d ON d.id = p.doc LEFT JOIN manual m ON m.json = d.json
                    WHERE parrafos MATCH ? ORDER BY bm25(parrafos)""", (q,)):
             if usados.get(r["doc"], 0) >= por_documento:
                 continue
             usados[r["doc"]] = usados.get(r["doc"], 0) + 1
-            salida.append(dict(r))
+            salida.append(situar(dict(r), pasaje(r["texto"], consulta)))
             if len(salida) >= tope:
                 break
         return salida, n["a"], n["b"]

@@ -12,7 +12,8 @@ diagnostico. Aqui se deja igual que antes, porque de esos archivos viven la Bibl
 el verificador, el pulido y Audiolector (2026-12-14):
 
     salida/<nombre>/<calidad>/<nombre>.md
-                              <nombre>_content_list.json   bloques con pagina y recuadro de 0 a 1000
+                              <nombre>_content_list.json   bloques con pagina y recuadro de 0 a 1000;
+                                  "saltos" dice donde cambia la pagina dentro de un parrafo
                               <nombre>_layout.pdf          el PDF con los recuadros numerados
                               <nombre>_origin.pdf, _middle.json, _content_list_v2.json
                               images/
@@ -21,15 +22,21 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from destilario import cotejo  # noqa: E402
 
 CALIDADES = ("advanced", "standard", "basic")
 # Color del recuadro segun lo que el motor creyo que era cada bloque.
 COLORES = {"title": (.80, .20, .20), "text": (.15, .40, .80), "list": (.15, .40, .80),
            "table": (.75, .50, .05), "image": (.10, .55, .30), "chart": (.10, .55, .30),
            "equation": (.50, .25, .70)}
+SALTO = 0x10FF00                # letras de uso privado que ninguna fuente usa: marcas pasajeras
+_RE_SALTO = re.compile("[\U0010ff01-\U0010ff63]")
 GRIS = (.50, .50, .50)          # encabezados, pies, numeros de pagina, notas
 
 
@@ -63,6 +70,28 @@ def sin_negrillas(nodo):
             sin_negrillas(v)
 
 
+def textos_sueltos(nodo):
+    """Los trozos de texto del documento, para corregirlos en su sitio."""
+    if isinstance(nodo, dict):
+        if nodo.get("type") == "text" and isinstance(nodo.get("content"), str):
+            yield nodo
+        for v in nodo.values():
+            yield from textos_sueltos(v)
+    elif isinstance(nodo, list):
+        for v in nodo:
+            yield from textos_sueltos(v)
+
+
+def corregir_lectura(datos, pdf):
+    """Une las palabras partidas por el guion de fin de renglon y devuelve las
+    iniciales perdidas, con lo que diga el propio documento (ver cotejo.py)."""
+    palabras = cotejo.vocabulario(t["content"] for t in textos_sueltos(datos))
+    for i, pagina in enumerate(datos.get("pages") or []):
+        for t in textos_sueltos(pagina):
+            t["content"] = cotejo.con_iniciales(cotejo.unir_partidas(t["content"], palabras),
+                                                pagina.get("page_idx", i) + 1, pdf)
+
+
 def por_contenido(nodo, imagenes):
     """Nombra cada figura por su contenido, como hacia la version 3.
 
@@ -92,26 +121,65 @@ def parrafos_enteros(middle):
 
     La 4 solo los une en el .md. En el .json quedaban en dos, y una cita que cruza de
     pagina no la encontrarian ni la Biblioteca ni el verificador. Las listas de
-    referencias si se dejan por pagina: asi cada una conserva la suya."""
-    from docvortex.content.inline import join_inline_spans
+    referencias si se dejan por pagina: asi cada una conserva la suya.
+
+    Donde cambia la pagina queda una marca invisible, que anotar_saltos convierte en
+    la posicion exacta: sin eso, todo el parrafo pareceria de la primera pagina."""
+    from docvortex.content.inline import inline_plain_text, join_inline_spans, slice_inline_spans
+    from docvortex.schema import TextSpan
     copia = middle.model_copy(deep=True)
     previo = None                       # el bloque de texto, o el ultimo punto de una lista
+    nacio = llega = 0                   # pagina en que empezo previo y hasta la que va
     for pagina in copia.pages:
         quedan = []
         for b in pagina.blocks:
             tipo = str(getattr(b.type, "value", b.type))
             if tipo == "text":
                 if b.continues_prev and previo is not None and not (getattr(b, "anchor", "") or "").strip():
-                    previo.content = join_inline_spans([previo.content, b.content])
+                    junto = join_inline_spans([previo.content, b.content])
+                    if pagina.page_idx > llega:
+                        llega = pagina.page_idx
+                        # El pedazo nuevo quedo al final: se cuenta desde alla.
+                        corte = len(inline_plain_text(junto)) - len(inline_plain_text(b.content).strip())
+                        marca = chr(SALTO + min(llega - nacio, 99))
+                        junto = [*slice_inline_spans(junto, 0, corte), TextSpan(type="text", content=marca),
+                                 *slice_inline_spans(junto, corte)]
+                    previo.content = junto
                     continue
-                previo = b
+                previo, nacio, llega = b, pagina.page_idx, pagina.page_idx
             elif tipo == "list":
                 ultimo = b.content[-1] if b.content else None
                 es_texto = ultimo is not None and str(getattr(ultimo.type, "value", ultimo.type)) == "text"
-                previo = ultimo if es_texto else None
+                previo, nacio, llega = (ultimo if es_texto else None), pagina.page_idx, pagina.page_idx
             quedan.append(b)
         pagina.blocks = quedan
     return copia
+
+
+def anotar_saltos(bloques):
+    """Quita las marcas de parrafos_enteros y deja en cada bloque de texto o lista
+    "saltos": [[cual, posicion, paginas de mas]]. cual es 0 para "text" y n para el punto
+    n de "list_items". Va aunque este vacio: dice que la pagina de ese bloque es exacta.
+
+    Una palabra partida entre las dos paginas se cuenta en la que empieza."""
+    for b in bloques:
+        if b.get("type") not in ("text", "list"):
+            continue
+        saltos = []
+
+        def sin_marcas(t, cual):
+            while isinstance(t, str) and (m := _RE_SALTO.search(t)):
+                t = t[:m.start()] + t[m.end():]
+                pos = cotejo.inicio_de_palabra(t, m.start())
+                if pos is not None:
+                    saltos.append([cual, pos, ord(m.group()) - SALTO])
+            return t
+        if "text" in b:
+            b["text"] = sin_marcas(b["text"], 0)
+        if isinstance(b.get("list_items"), list):
+            b["list_items"] = [sin_marcas(t, n) for n, t in enumerate(b["list_items"], 1)]
+        b["saltos"] = saltos
+    return bloques
 
 
 def pintar(pdf, bloques, destino):
@@ -165,11 +233,12 @@ def convertir(origen, salida, calidad, figuras=True):
     middle, imagenes = materialize_middle(r.middle_json)
     datos = middle.to_dict()
     sin_negrillas(datos)
+    corregir_lectura(datos, cotejo.Pdf(origen if origen.suffix.lower() == ".pdf" else None))
     datos, imagenes = por_contenido(datos, imagenes)
     limpio = ParseResult.from_dict(datos)
     middle = limpio.middle_json
     sueltos = render(middle, RenderFormat.CONTENT_LIST)         # con el recuadro de cada pedazo
-    bloques = render(parrafos_enteros(middle), RenderFormat.CONTENT_LIST)
+    bloques = anotar_saltos(render(parrafos_enteros(middle), RenderFormat.CONTENT_LIST))
     texto = limpio.markdown()
     if not texto.strip() and not bloques:
         raise RuntimeError("el motor no encontro nada en el documento")

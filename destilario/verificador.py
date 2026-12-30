@@ -15,13 +15,14 @@ Uso desde consola:  python -m destilario.verificador ESCRITO.docx CARPETA [CARPE
 """
 
 import difflib
+import json
 import re
 import unicodedata
 import zipfile
 from pathlib import Path
 from xml.etree import ElementTree
 
-from destilario import biblioteca
+from destilario import biblioteca, cotejo
 
 TIPOS = (".docx", ".pdf", ".md", ".txt")
 MIN_PALABRAS = 4            # menos que esto entre comillas es un termino, no una cita
@@ -99,19 +100,20 @@ def _de_word(ruta):
 
 def _de_pdf(ruta):
     import pypdfium2
-    try:
-        pdf = pypdfium2.PdfDocument(str(ruta))
-    except Exception as e:
-        raise NoSePuede("No pude abrir ese PDF. Puede estar dañado o protegido.") from e
     paginas = []
-    try:
-        for i in range(len(pdf)):
-            t = pdf[i].get_textpage().get_text_bounded()
-            # Los renglones no son parrafos: se unen, y con ellos la palabra partida.
-            t = re.sub(r"[￾­]\s*|(?<=[a-záéíóúñ])-\r?\n(?=[a-záéíóúñ])", "", t)
-            paginas.append(t)
-    finally:
-        pdf.close()
+    with cotejo.PDFIUM:
+        try:
+            pdf = pypdfium2.PdfDocument(str(ruta))
+        except Exception as e:
+            raise NoSePuede("No pude abrir ese PDF. Puede estar dañado o protegido.") from e
+        try:
+            for i in range(len(pdf)):
+                t = pdf[i].get_textpage().get_text_bounded()
+                # Los renglones no son parrafos: se unen, y con ellos la palabra partida.
+                t = re.sub(r"[\ufffe\u00ad]\s*|(?<=[a-záéíóúñ])-\r?\n(?=[a-záéíóúñ])", "", t)
+                paginas.append(t)
+        finally:
+            pdf.close()
     if sum(len(p.split()) for p in paginas) < 20:
         raise NoSePuede("Ese PDF no tiene texto, solo imágenes. Conviértelo primero en la "
                         "pestaña Convertir y revisa el .md que resulta.")
@@ -341,7 +343,7 @@ class Verificador:
                       COALESCE(m.autores, d.autores) autores, COALESCE(m.anio, d.anio) anio
                FROM docs d LEFT JOIN manual m ON m.json = d.json""")}
         self.filas = {i: [] for i in self.docs}
-        for r in self.db.execute("SELECT rowid n, texto, doc, pagina, impresa FROM parrafos ORDER BY rowid"):
+        for r in self.db.execute("SELECT rowid n, * FROM parrafos ORDER BY rowid"):
             self.filas[r["doc"]].append(dict(r))
         self.donde = {r["n"]: (i, k) for i, fs in self.filas.items() for k, r in enumerate(fs)}
         self._textos = {}
@@ -382,20 +384,25 @@ class Verificador:
 
     # ---- texto ----
     def _texto(self, i):
+        """(todo pegado, donde empieza cada tramo de una sola pagina, los tramos).
+        Tramo: (fila, pagina, impresa). Un parrafo que cruza de pagina trae varios."""
         if i not in self._textos:
-            partes, cortes, n = [], [], 0
-            for f in self.filas[i]:
-                p = _pegado(f["texto"])
-                cortes.append(n)
-                partes.append(p)
-                n += len(p)
-            self._textos[i] = ("".join(partes), cortes)
+            partes, cortes, tramos, n = [], [], [], 0
+            for k, f in enumerate(self.filas[i]):
+                suyos = biblioteca.tramos(f)
+                for (a, pag, imp), (z, _, _) in zip(suyos, suyos[1:] + [(None, 0, "")]):
+                    p = _pegado(f["texto"][a:z])
+                    cortes.append(n)
+                    partes.append(p)
+                    tramos.append((k, pag, imp))
+                    n += len(p)
+            self._textos[i] = ("".join(partes), cortes, tramos)
         return self._textos[i]
 
     def _exacto(self, i, trozo):
-        """[(primera fila, ultima fila)] de cada vez que aparece."""
+        """[(primer tramo, ultimo tramo)] de cada vez que aparece."""
         import bisect
-        todo, cortes = self._texto(i)
+        todo, cortes, _ = self._texto(i)
         aguja, salida, desde = _pegado(trozo), [], 0
         while aguja and len(salida) < 20:
             k = todo.find(aguja, desde)
@@ -408,7 +415,7 @@ class Verificador:
 
     def _literal(self, i, texto):
         """Donde esta la cita entera en ese documento, o []. Con omisiones, todos
-        los trozos deben estar, y cada uno cerca del anterior."""
+        los trozos deben estar, y cada uno cerca del anterior. En tramos, como _exacto."""
         trozos = _trozos(texto)
         salida = []
         for a, b in self._exacto(i, trozos[0]):
@@ -422,9 +429,18 @@ class Verificador:
                 salida.append((a, ultimo))
         return salida
 
+    def _con_el_siguiente(self, i, k):
+        """La fila con el parrafo que sigue, por si la cita los cruza."""
+        f = self.filas[i][k]
+        if k + 1 >= len(self.filas[i]):
+            return f
+        otra, corre = self.filas[i][k + 1], len(f["texto"]) + 1
+        cortes = biblioteca.tramos(f)[1:] + [(a + corre, p, m) for a, p, m in biblioteca.tramos(otra)]
+        return dict(f, texto=f"{f['texto']} {otra['texto']}", cortes=json.dumps(cortes))
+
     def _parecido(self, texto, solo=None):
-        """El pasaje mas parecido: (doc, fila, pasaje literal, tramos distintos en
-        la cita, tramos distintos en la obra) o None."""
+        """El pasaje mas parecido: (doc, fila, pasaje literal, donde empieza,
+        tramos distintos en la cita, tramos distintos en la obra) o None."""
         q = _palabras(texto)
         claves = list(dict.fromkeys(w for w, _, _ in q if len(w) > 3))[:40]
         if len(q) < MIN_PALABRAS or not claves:
@@ -440,10 +456,7 @@ class Verificador:
             i, k = self.donde[r["n"]]
             if i not in self.docs:
                 continue
-            # Con el parrafo siguiente, por si la cita los cruza.
-            junto = self.filas[i][k]["texto"]
-            if k + 1 < len(self.filas[i]):
-                junto += " " + self.filas[i][k + 1]["texto"]
+            junto = self._con_el_siguiente(i, k)["texto"]
             t = _palabras(junto)
             tw = [w for w, _, _ in t]
             ancho, quiero = len(qw), set(qw)
@@ -481,39 +494,39 @@ class Verificador:
                             dq.append((q[x1][1], q[x2 - 1][2]))
                         if y2 > y1:
                             dl.append((t[a + pi + y1][1] - base, t[a + pi + y2 - 1][2] - base))
-                mejor = (i, k, libro, dq, dl)
+                mejor = (i, k, libro, base, dq, dl)
         return mejor if marca >= PARECIDO else None
 
     # ---- paginas ----
-    def _fila(self, i, k, texto=None):
-        """Como un resultado de Biblioteca.buscar: sirve para cita() y para abrir."""
-        f, d = self.filas[i][k], self.docs[i]
-        return dict(d, doc=i, texto=f["texto"], pagina=f["pagina"], impresa=f["impresa"], pasaje=texto)
+    def _fila(self, i, vez, texto=None):
+        """Como un resultado de Biblioteca.buscar: sirve para cita() y para abrir. La
+        pagina es la del texto citado, no la del comienzo del parrafo."""
+        tramos = self._texto(i)[2]
+        (k, p, imp), (_, q, imq) = tramos[vez[0]], tramos[vez[1]]
+        return dict(self.docs[i], doc=i, texto=self.filas[i][k]["texto"], pasaje=texto,
+                    pagina=p, impresa=imp, hasta=q, impresa_hasta=imq)
 
     def _pagina(self, i, veces, obra):
-        """(estado, fila, nota) segun la pagina que dice la cita."""
-        filas = self.filas[i]
+        """(estado, vez, nota) segun la pagina que dice la cita."""
+        tramos = self._texto(i)[2]
         citadas = set(obra["paginas"])
-        a = veces[0][0]
+        primera = self._fila(i, veces[0])
         if not citadas:
-            return "falta_pagina", a, f"El texto está en la {biblioteca.pagina_en_texto(filas[a])}."
-        for a, b in veces:
-            tramo = filas[a:b + 1]
-            if obra["del_pdf"]:
-                suyas = {str(f["pagina"]) for f in tramo}
-            else:
-                suyas = {f["impresa"].lower() for f in tramo if f["impresa"]}
+            return "falta_pagina", veces[0], f"El texto está en {biblioteca.esta_en(primera)}."
+        for vez in veces:
+            tramo = tramos[vez[0]:vez[1] + 1]
+            suyas = {str(p) if obra["del_pdf"] else imp.lower() for _, p, imp in tramo} - {""}
             if suyas & citadas:
-                return "ok", a, ""
-            # El motor deja en la primera pagina el parrafo que cruza a la otra.
-            cruza = b + 1 >= len(filas) or filas[b + 1]["pagina"] != filas[b]["pagina"]
-            if cruza and {str(int(s) + 1) for s in suyas if s.isdigit()} & citadas:
-                return "ok", a, "El párrafo empieza en la página anterior y puede seguir en la que citas."
-        a = veces[0][0]
-        if not obra["del_pdf"] and not filas[a]["impresa"]:
-            return "sin_impresa", a, (f"El texto está en la página {filas[a]['pagina']} del PDF, que no "
-                                      "tiene número impreso reconocido. Compara con la que citas.")
-        return "pagina", a, f"El texto está en la {biblioteca.pagina_en_texto(filas[a])}."
+                falta = "" if suyas <= citadas else \
+                    f"El texto ocupa {biblioteca.esta_en(self._fila(i, vez))}: cítalas todas."
+                return "ok", vez, falta
+            # Sin PDF con que cotejar, un parrafo que cruza de pagina quedo en la primera.
+            if self.filas[i][tramo[-1][0]]["dudosa"] and {str(int(s) + 1) for s in suyas if s.isdigit()} & citadas:
+                return "ok", vez, "El párrafo empieza en la página anterior y puede seguir en la que citas."
+        if not obra["del_pdf"] and not primera["impresa"]:
+            return "sin_impresa", veces[0], (f"El texto está en la página {primera['pagina']} del PDF, que no "
+                                             "tiene número impreso reconocido. Compara con la que citas.")
+        return "pagina", veces[0], f"El texto está en {biblioteca.esta_en(primera)}."
 
     # ---- el veredicto ----
     def revisar(self, literal):
@@ -529,7 +542,7 @@ class Verificador:
             for i in self.docs:
                 v = self._literal(i, texto)
                 if v:
-                    f = self._fila(i, v[0][0], texto)
+                    f = self._fila(i, v[0], texto)
                     return pon("sin_cita", f"Está en «{f['titulo']}», {biblioteca.pagina_en_texto(f)}.", f)
             return pon("comillas")
 
@@ -543,18 +556,18 @@ class Verificador:
         for o, i in conocidas:
             v = self._literal(i, texto)
             if v:
-                estado, k, nota = self._pagina(i, v, o)
-                return pon(estado, nota, self._fila(i, k, texto))
+                estado, vez, nota = self._pagina(i, v, o)
+                return pon(estado, nota, self._fila(i, vez, texto))
         for o, i in probables:
             v = self._literal(i, texto)
             if v:
-                estado, k, nota = self._pagina(i, v, o)
+                estado, vez, nota = self._pagina(i, v, o)
                 falta = f"Lo encontré en «{self.docs[i]['titulo']}», sin autor o año registrados."
-                return pon(estado, f"{nota} {falta}".strip(), self._fila(i, k, texto))
+                return pon(estado, f"{nota} {falta}".strip(), self._fila(i, vez, texto))
         for o, i in otros:
             v = self._literal(i, texto)
             if v:
-                f = self._fila(i, v[0][0], texto)
+                f = self._fila(i, v[0], texto)
                 return pon("anio", f"El texto está en {biblioteca.quien_y_cuando(f)}, "
                                    f"{biblioteca.pagina_en_texto(f)}.", f)
 
@@ -562,9 +575,10 @@ class Verificador:
         if suyas:
             m = self._parecido(texto, suyas)
             if m:
-                i, k, libro, dq, dl = m
+                i, k, libro, desde, dq, dl = m
                 r.update(distinto=dq, distinto_obra=dl, libro=libro)
-                f = self._fila(i, k, libro)
+                f = dict(self.docs[i], **biblioteca.situar(self._con_el_siguiente(i, k), libro, desde))
+                f["texto"] = self.filas[i][k]["texto"]
                 return pon("texto", f"En la obra, {biblioteca.pagina_en_texto(f)}:", f)
         # Fuera de la obra citada solo cuenta el texto identico: uno parecido
         # en otro libro no prueba nada.
@@ -573,7 +587,7 @@ class Verificador:
                 continue
             v = self._literal(i, texto)
             if v:
-                f = self._fila(i, v[0][0], texto)
+                f = self._fila(i, v[0], texto)
                 quien = biblioteca.quien_y_cuando(f)
                 if not quien:
                     return pon("sin_obra", f"El texto está tal cual en «{f['titulo']}», "
@@ -598,7 +612,7 @@ def corregida(r):
     f = r.get("fila")
     if not f or r["estado"] in ("ok", "sin_obra", "sin_impresa"):
         return ""
-    return biblioteca.con_cita(dict(f, texto=f["pasaje"]), "")
+    return biblioteca.con_cita(f, "")
 
 
 def formatear_informe(res, nombre_escrito=""):

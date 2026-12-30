@@ -102,6 +102,7 @@ const PUENTE = `(() => {
       bloques: [
         { tipo: "text", pagina: 1, text_level: 1, texto: "Can Emotion Regulation Change Political Attitudes?" },
         { tipo: "text", pagina: 1, text_level: 0, texto: "La regulación emocional cambia las actitudes políticas incluso en conflictos prolongados<sup>1</sup>." },
+        { tipo: "text", pagina: 1, text_level: 0, texto: "La sociedad premoderna de los mártires tiene una relación muy íntima con el dolor.", cortes: [[39, 2]] },
         { tipo: "page_footnote", pagina: 1, text_level: 0, texto: "1. Datos recogidos en dos estudios experimentales." },
       ],
     }),
@@ -114,7 +115,7 @@ const PUENTE = `(() => {
       total_docs: 2,
       resumen: { docs: 32, paginas: 4686, sin_datos: 4 },
       resultados: [
-        { doc: 1, json: "j1", carpeta: "C:\\\\demo\\\\h", md: "C:\\\\demo\\\\h.md", titulo: "La sociedad paliativa", autores: "Han, B.", anio: "2022", pagina: 19, impresa: "19", texto: "La sociedad premoderna de los mártires tiene una relación muy íntima con el dolor.", pasaje: "La sociedad premoderna de los mártires tiene una relación muy íntima con el dolor.", fragmento: "La sociedad premoderna de los mártires tiene una relación muy íntima con el dolor.", pasaje_en_fragmento: [0, 82], prefijo_elipsis: false, sufijo_elipsis: false, marcas: [[76, 81]], cita: "(Han, 2022, p. 19)", con_cita: "“La sociedad premoderna de los mártires tiene una relación muy íntima con el dolor” (Han, 2022, p. 19).", faltan_datos: false, sin_impresa: false },
+        { doc: 1, json: "j1", carpeta: "C:\\\\demo\\\\h", md: "C:\\\\demo\\\\h.md", titulo: "La sociedad paliativa", autores: "Han, B.", anio: "2022", pagina: 19, impresa: "19", texto: "La sociedad premoderna de los mártires tiene una relación muy íntima con el dolor.", pasaje: "La sociedad premoderna de los mártires tiene una relación muy íntima con el dolor.", fragmento: "La sociedad premoderna de los mártires tiene una relación muy íntima con el dolor.", pasaje_en_fragmento: [0, 82], prefijo_elipsis: false, sufijo_elipsis: false, marcas: [[76, 81]], cita: "(Han, 2022, p. 19)", con_cita: "“La sociedad premoderna de los mártires tiene una relación muy íntima con el dolor” (Han, 2022, p. 19).", faltan_datos: false, sin_impresa: false, dudosa: true },
       ],
     }),
     biblioteca_listar_docs: async (soloFaltantes) => ({
@@ -233,6 +234,7 @@ try {
   await js("document.querySelector('[data-doc-id=\"1\"]').click()");
   await espera(120);
   revisa("convertir_hoja_lectura", await js("document.querySelector('#hoja-content h1')?.textContent.includes('Emotion Regulation')"));
+  revisa("hoja_marca_la_pagina_dentro_del_parrafo", await js("(() => { const c = document.querySelector('.hoja-corte'); return c?.textContent === 'página 2' && c.nextSibling.textContent.trim().startsWith('tiene una'); })()"));
   revisa("convertir_sin_desborde", await sinDesborde());
   await captura("01_convertir_claro");
 
@@ -247,6 +249,7 @@ try {
   await js("const inp = document.getElementById('bib-search-input'); inp.value = 'dolor'; inp.dispatchEvent(new Event('input'));");
   await espera(240);
   revisa("biblioteca_busqueda_y_cita", await js("document.querySelector('.passage-cita')?.textContent === '(Han, 2022, p. 19)'"));
+  revisa("biblioteca_avisa_pagina_dudosa", await js("document.getElementById('panel-biblioteca')?.innerText.includes('puede seguir en la página siguiente') ?? document.body.innerText.includes('puede seguir en la página siguiente')"));
   await captura("02_biblioteca_buscar");
 
   await js("document.querySelector('[data-bvista=\"catalogo\"]').click()");

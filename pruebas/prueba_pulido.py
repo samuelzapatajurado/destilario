@@ -253,6 +253,12 @@ def prueba_notas_al_pie():
              "análisis de los datos y la redacción del informe final para la secretaría.")
     assert M.es_nota(larga)
     assert not M.es_nota(None) and not M.es_nota("")
+    # El motor 4.4 las deja tambien en el Markdown, con HTML: no deben salir dos veces
+    cruda = '<small><span class="docvortex-page-footnote" data-block-type="page_footnote" style="color:#6b7280">' \
+            'Una nota de <em>prueba</em></span></small>'
+    con_notas = f"uno\n\n{cruda}\n\n{cruda}\n\ndos <small>chico</small>\n\n{cruda}\n"
+    assert M.sin_notas_del_motor(con_notas, bloques) == "uno\n\ndos <small>chico</small>\n\n"
+    assert M.sin_notas_del_motor(con_notas, [{"type": "text", "text": "uno"}]) == con_notas
     # Sin marcas (documento de una pagina), las notas van al final
     assert M.poner_marcas("texto\n", [], {}, {1: ["suelta"]}) == "texto\n\n> Nota al pie: suelta\n"
 

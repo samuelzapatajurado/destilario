@@ -821,6 +821,8 @@ class DestilarioBridge:
                             if not N.limpiar(txt):
                                 continue
                             item["texto"] = txt
+                            if b.get("text"):       # en qué letra empieza otra página
+                                item["cortes"] = [[c, p + mas] for _, c, mas in b.get("saltos") or []]
                             item["text_level"] = b.get("text_level") or 0
                             bloques_salida.append(item)
                     break
@@ -964,7 +966,7 @@ class DestilarioBridge:
         items = []
         for e in res:
             texto = e["texto"]
-            copia = biblioteca.pasaje(texto, consulta)
+            copia = e["pasaje"]
             a = max(0, texto.find(copia))
             z = a + len(copia)
             ini, fin = max(0, a - 160), min(len(texto), z + 160)
@@ -994,6 +996,7 @@ class DestilarioBridge:
                 "con_cita": biblioteca.con_cita(e, consulta),
                 "faltan_datos": not biblioteca.quien_y_cuando(e),
                 "sin_impresa": not bool(e["impresa"]),
+                "dudosa": bool(e["dudosa"]),
             })
         return {
             "ok": True,

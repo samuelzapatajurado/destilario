@@ -6,7 +6,7 @@
 Lee la configuración, el historial y lo convertido. Tiene índice propio y de la app
 solo lee los autores y años escritos a mano. Por stdout solo va el protocolo.
 """
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 import hashlib
 import json
 import msvcrt
@@ -36,7 +36,8 @@ def _carpeta_datos() -> Path:
 
 
 DATOS = _carpeta_datos()
-INDICE = DATOS / "biblioteca.db"
+# Con la versión en el nombre: un servidor anterior que siga abierto no lo pisa.
+INDICE = DATOS / f"biblioteca_v{biblioteca.VERSION_INDICE}.db"
 CADA = float(os.environ.get("MCP_APPS_REVISAR_CADA", 60))   # segundos entre revisiones
 ESPERA = 45                 # lo que una consulta aguarda a la puesta al día
 TOPE_JSON = 18_000          # caracteres por respuesta
@@ -118,6 +119,10 @@ def _poner_al_dia():
                 msvcrt.locking(candado.fileno(), msvcrt.LK_UNLCK, 1)
         for nombre, causa in fallos:
             print(f"No pude leer {nombre}: {causa}", file=sys.stderr)
+        for viejo in DATOS.glob("biblioteca*.db*"):     # índices de versiones anteriores
+            if not viejo.name.startswith(INDICE.name):
+                with suppress(OSError):
+                    viejo.unlink()
         _error = ""
     except Exception as e:
         _error = f"No pude poner al día el índice: {e}"
@@ -174,6 +179,7 @@ class Resultado(Modelo):
     cita: str
     listo_para_pegar: str
     pagina_pdf: int
+    hasta_pdf: int
     pagina_impresa: str
     avisos: list[str]
 
@@ -334,10 +340,13 @@ def buscar_en_biblioteca(
             avisos.append("Falta el año.")
         if not r["impresa"]:
             avisos.append("No hay página impresa: la cita usa la del PDF.")
+        if r["dudosa"]:
+            avisos.append("El párrafo puede seguir en la página siguiente: comprueba la página.")
         resultados.append(Resultado(
-            documento=_ident(r["json"]), titulo=r["titulo"], pasaje=biblioteca.pasaje(r["texto"], consulta),
+            documento=_ident(r["json"]), titulo=r["titulo"], pasaje=r["pasaje"],
             cita=biblioteca.cita(r), listo_para_pegar=biblioteca.con_cita(r, consulta),
-            pagina_pdf=r["pagina"], pagina_impresa=r["impresa"], avisos=avisos))
+            pagina_pdf=r["pagina"], hasta_pdf=r["hasta"],
+            pagina_impresa=biblioteca.rango(r["impresa"], r["impresa_hasta"]), avisos=avisos))
     resp = Busqueda(total_pasajes=np, total_documentos=nd, resultados=resultados, aviso=aviso)
     _quitar_sobrantes(resp, resp.resultados, lambda n: (
         f"Por tamaño van {n} de {len(filas)} resultados: acota con documento o con una consulta más precisa."))
@@ -361,8 +370,11 @@ def leer_paginas(
     b = _abrir()
     try:
         d = _elegir(b, documento, aviso)
-        filas = b.db.execute("SELECT texto, pagina, impresa FROM parrafos WHERE doc = ? ORDER BY rowid",
-                             (d["id"],)).fetchall()
+        filas = []              # cada pedazo de párrafo en la página en que de verdad está
+        for r in b.db.execute("SELECT * FROM parrafos WHERE doc = ? ORDER BY rowid", (d["id"],)):
+            suyos = biblioteca.tramos(r)
+            for (a, p, imp), (z, _, _) in zip(suyos, suyos[1:] + [(None, 0, "")]):
+                filas.append(dict(texto=r["texto"][a:z].strip(), pagina=p, impresa=imp))
     finally:
         b.cerrar()
     # El índice solo tiene las páginas con texto: cuántas hay lo dice la conversión.
@@ -421,9 +433,6 @@ def listar_documentos(
     return resp
 
 
-_un_verificar = threading.Lock()        # pypdfium2 no admite dos hilos a la vez
-
-
 @mcp.tool(title="Verificar citas de un escrito", annotations=SOLO_LEE)
 def verificar_citas(
     ruta: Annotated[str, Field(description="Ruta absoluta: .docx, .pdf, .md o .txt")],
@@ -437,8 +446,7 @@ def verificar_citas(
     aviso = _al_dia()
     b = _abrir()
     try:
-        with _un_verificar:
-            res = verificador.verificar(archivo, b)
+        res = verificador.verificar(archivo, b)
     except verificador.NoSePuede as e:
         raise ToolError(str(e)) from e
     except Exception as e:

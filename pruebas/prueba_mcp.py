@@ -85,12 +85,17 @@ async def prueba_lista_de_herramientas(tmp):
 
 async def prueba_busqueda_cita_y_avisos(tmp):
     libros(tmp)
+    (tmp / "datos").mkdir()
+    (tmp / "datos" / "biblioteca.db").write_bytes(b"indice de una version anterior")
     async with cliente(mundo(tmp), tmp) as c:
         r = await pedir(c, "buscar_en_biblioteca", consulta="martires")
+        assert [x.name for x in (tmp / "datos").glob("*.db")] == [f"biblioteca_v{B.VERSION_INDICE}.db"]
         assert (r["total_pasajes"], r["total_documentos"], r["aviso"]) == (1, 1, ""), r
         x = r["resultados"][0]
         assert x["cita"] == "(Han, 2022, p. 19)" and (x["pagina_pdf"], x["pagina_impresa"]) == (2, "19"), x
-        assert x["listo_para_pegar"].endswith("con el dolor” (Han, 2022, p. 19).") and x["avisos"] == [], x
+        assert x["hasta_pdf"] == 2, x
+        assert x["listo_para_pegar"].endswith("con el dolor” (Han, 2022, p. 19).") and x["avisos"] == [
+            "El párrafo puede seguir en la página siguiente: comprueba la página."], x      # sin PDF que lo aclare
         x = (await pedir(c, "buscar_en_biblioteca", consulta="apuntes"))["resultados"][0]
         assert x["avisos"] == ["Falta el autor.", "Falta el año.",
                                "No hay página impresa: la cita usa la del PDF."], x
@@ -126,6 +131,19 @@ async def prueba_leer_paginas(tmp):
         for desde, hasta in ((0, None), (4, None), (3, 2), (1, 9)):
             await error(c, "leer_paginas", "tiene 3 páginas", documento="paliativa", desde=desde, hasta=hasta)
         await error(c, "leer_paginas", "tiene 5 páginas", documento="Gross", desde=1, hasta=6)
+
+
+async def prueba_parrafo_que_cruza_de_pagina(tmp):
+    antes, despues = "El sueño se interrumpe cuando la persona", "despierta con miedo."
+    doc(tmp / "docs", "cruce", [num(7, 0), num(8, 1),
+                                t(f"{antes} {despues}", 0, saltos=[[0, len(antes) + 1, 1]]),
+                                t("Otro asunto.", 1, saltos=[])], HAN)
+    async with cliente(mundo(tmp), tmp) as c:
+        x = (await pedir(c, "buscar_en_biblioteca", consulta="miedo"))["resultados"][0]
+        assert (x["cita"], x["pagina_impresa"], x["pagina_pdf"], x["hasta_pdf"]) == \
+            ("(Han, 2022, pp. 7-8)", "7-8", 1, 2) and x["avisos"] == [], x
+        r = await pedir(c, "leer_paginas", documento="paliativa", desde=1, hasta=2)
+        assert [p["texto"] for p in r["paginas"]] == [antes, f"{despues}\n\nOtro asunto."], r
 
 
 async def prueba_catalogo(tmp):

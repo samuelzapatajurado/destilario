@@ -491,6 +491,19 @@
     }).join("");
   }
 
+  // Un párrafo que cruza de página lleva adentro una marca donde empieza la otra.
+  function parrafoConPaginas(b) {
+    let desde = 0;
+    let salida = "";
+    for (const [pos, pag] of b.cortes || []) {
+      salida += `${formatearSuperSub(b.texto.slice(desde, pos))}<span class="hoja-corte">página ${pag}</span> `;
+      desde = pos;
+    }
+    return salida + formatearSuperSub(String(b.texto || "").slice(desde));
+  }
+
+  const soloLetras = (t) => String(t || "").replace(/<[^>]+>/g, "").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
+
   function renderHoja() {
     const doc = state.leyendo;
     if (!doc) return;
@@ -515,7 +528,8 @@
     if (doc.bloques && doc.bloques.length) {
       let pagActual = null;
       let primerTitulo = true;
-      const aguja = (doc.resaltarTexto || "").slice(0, 48).toLowerCase().replace(/\s+/g, " ").trim();
+      const aguja = soloLetras(doc.resaltarTexto).slice(0, 48);
+      let hallado = false;
       const htmlPartes = [];
       for (const b of doc.bloques) {
         if (b.pagina !== pagActual) {
@@ -542,7 +556,8 @@
           continue;
         }
         const limpio = String(b.texto || "").replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim();
-        const hit = aguja && limpio.toLowerCase().includes(aguja);
+        const hit = aguja && !hallado && soloLetras(b.texto).includes(aguja);
+        if (hit) hallado = true;
         const hlCls = hit ? " blk-highlight" : "";
         const idAttr = hit ? ' id="pasaje-objetivo"' : "";
         if (b.tipo === "equation") {
@@ -556,7 +571,7 @@
           primerTitulo = false;
           htmlPartes.push(`<${tag} class="${hlCls.trim()}"${idAttr}>${formatearSuperSub(b.texto)}</${tag}>`);
         } else {
-          htmlPartes.push(`<p class="${hlCls.trim()}"${idAttr}>${formatearSuperSub(b.texto)}</p>`);
+          htmlPartes.push(`<p class="${hlCls.trim()}"${idAttr}>${parrafoConPaginas(b)}</p>`);
         }
       }
       el.innerHTML = htmlPartes.join("") || "<p>(Sin texto.)</p>";
@@ -832,6 +847,7 @@
       const avisos = [];
       if (e.faltan_datos) avisos.push('<span class="tag-warn">falta autor o año</span>');
       if (e.sin_impresa) avisos.push('<span class="tag-warn">sin número impreso: revisa la página</span>');
+      if (e.dudosa) avisos.push('<span class="tag-warn">puede seguir en la página siguiente: compruébala</span>');
       return `
         <article class="passage-card" data-bidx="${idx}">
           <div class="passage-doc">${esc(e.titulo)}</div>
@@ -1557,7 +1573,7 @@
         } else if (ac === "ver") {
           await abrirHojaDeDoc(
             { carpeta: item.carpeta, md: item.md },
-            { origenTexto: "Abierto desde la Biblioteca", resaltarTexto: item.texto, resaltarPagina: item.pagina }
+            { origenTexto: `Abierto desde la Biblioteca: ${item.cita}`, resaltarTexto: item.pasaje, resaltarPagina: item.pagina }
           );
           irA("convertir");
         } else if (ac === "meta") {
@@ -1623,7 +1639,7 @@
       if (ac === "ver" && item.fila) {
         await abrirHojaDeDoc(
           { carpeta: item.fila.carpeta, md: item.fila.md },
-          { origenTexto: "Abierto desde Verificar", resaltarTexto: item.fila.texto, resaltarPagina: item.fila.pagina }
+          { origenTexto: `Abierto desde Verificar: ${item.fila.cita}`, resaltarTexto: item.fila.texto, resaltarPagina: item.fila.pagina }
         );
         irA("convertir");
       } else if (ac === "copiar" && item.corregida) {
