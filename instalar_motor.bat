@@ -85,6 +85,8 @@ REM ---------------------------------------------------------
 set "TORCH_BACKEND=cpu"
 where nvidia-smi >nul 2>&1
 if not errorlevel 1 set "TORCH_BACKEND=cu128"
+REM Para instalar sin tarjeta grafica aunque la haya: set DESTILARIO_SIN_GPU=1
+if defined DESTILARIO_SIN_GPU set "TORCH_BACKEND=cpu"
 
 echo [3/5] Instalando MinerU 4.4.6 y pywebview (PyTorch: %TORCH_BACKEND%)...
 echo       Esto tarda varios minutos...
@@ -103,13 +105,20 @@ set "HF_HUB_DISABLE_SYMLINKS=1"
 echo.
 
 REM ---------------------------------------------------------
-REM  PASO 4 de 5 - Modelos (~3 GB) junto al entorno
+REM  PASO 4 de 5 - Modelos junto al entorno
 REM ---------------------------------------------------------
-echo [4/5] Descargando los modelos (~3 GB)...
+REM La app siempre usa los modelos "torch" (destilario\mineru_v4.py). Sin esta
+REM linea, en un equipo sin tarjeta NVIDIA MinerU bajaria los ONNX y la app no
+REM encontraria los suyos. Sin CUDA solo se usa la calidad liviana ("basic").
+set "MINERU_MODEL_SMALL_BACKEND=torch"
+set "NIVEL=basic"
+"%PY%" -c "import sys, torch; sys.exit(0 if torch.cuda.is_available() else 1)"
+if not errorlevel 1 set "NIVEL=standard"
+echo [4/5] Descargando los modelos (nivel %NIVEL%)...
 set "MINERU_HOME=%DEST%\home"
 set "HF_HOME=%DEST%\hf"
 set "MINERU_MODEL_BASE_DIR=%DEST%\modelos"
-"%PY%" -m mineru.kit.main models download --tier standard --source huggingface
+"%PY%" -m mineru.kit.main models download --tier %NIVEL% --source huggingface
 if errorlevel 1 (
     echo.
     echo   ERROR descargando los modelos. Revisa internet y vuelve a intentarlo.

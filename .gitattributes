@@ -1,0 +1,2 @@
+# Windows necesita CRLF en los .bat: con LF, cmd puede no encontrar las etiquetas de goto.
+*.bat text eol=crlf

@@ -32,14 +32,14 @@ Ningún documento sale de tu computador. No requiere cuentas, suscripciones ni c
 
 - **Sistema operativo:** Windows 10 (1903 o superior) o Windows 11 de 64 bits (con Edge WebView2, incluido en Windows).
 - **GPU (recomendada):** NVIDIA con al menos 8 GB de VRAM para calidad máxima (`advanced`). Sin GPU NVIDIA funciona automáticamente en modo liviano por CPU (`basic`).
-- **Espacio en disco:** ~6 GB para el entorno aislado y modelos + al menos 20 GB libres durante conversiones exigentes.
+- **Espacio en disco:** ~6 GB para el entorno aislado y modelos (~2,5 GB sin GPU NVIDIA) + al menos 20 GB libres durante conversiones exigentes.
 
 ---
 
 ## Instalación en dos pasos
 
 1. **Instalar el motor y la interfaz (una sola vez):**
-   Ejecuta `instalar_motor.bat`. Instala `uv`, crea un entorno aislado de Python 3.12 en `C:\Herramientas\mineru4`, instala MinerU 4.4.6, PyTorch (CUDA si detecta GPU NVIDIA, o CPU) y `pywebview`, y descarga los modelos (~3 GB).
+   Ejecuta `instalar_motor.bat`. Instala `uv`, crea un entorno aislado de Python 3.12 en `C:\Herramientas\mineru4`, instala MinerU 4.4.6, PyTorch (CUDA si detecta GPU NVIDIA, o CPU) y `pywebview`, y descarga los modelos (~3 GB con GPU NVIDIA; ~0,8 GB sin ella).
    *(Para instalar en otra ruta, arrastra la carpeta de destino sobre `instalar_motor.bat`.)*
 2. **Crear los accesos directos:**
    Ejecuta `instalar_app.bat` (o `Crear acceso directo.bat`). Deja el icono **Destilario** en el Escritorio y el Menú Inicio.
