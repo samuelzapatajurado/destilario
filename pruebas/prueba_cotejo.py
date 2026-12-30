@@ -8,11 +8,12 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
 sys.path[:0] = [str(AQUI.parent), str(AQUI)]
-from destilario import biblioteca as B, cotejo as C, pulido, verificador as V  # noqa: E402
+from destilario import biblioteca as B, cotejo as C, lector as L, pulido, verificador as V  # noqa: E402
 from prueba_biblioteca import doc, num, t  # noqa: E402
 
 UNO = "La terapia de grupo ayudó a los pacientes que habían perdido el sueño durante la guerra. "
@@ -201,6 +202,85 @@ def prueba_indice_viejo_se_rehace(tmp):
         b.actualizar([tmp / "docs"], usar_zotero=False)
         assert b.buscar("viejo")[1] == 0 and b.buscar("guerra")[1] == 1
         assert b.db.execute("SELECT autores FROM manual").fetchone()[0] == "Han, B.", "se perdió lo escrito a mano"
+        b.cerrar()
+
+
+# ---- varios documentos a la vez
+def prueba_ayudantes_leen_lo_mismo(tmp):
+    """Con tres o más documentos nuevos leen los procesos ayudantes: mismo resultado, y si
+    no arrancan, lee la propia Biblioteca."""
+    for i in range(5):
+        c = doc(tmp / "docs", f"Rojas_201{i}_Sueño", [t(UNO + DOS, 0), t(f"Otro párrafo distinto {i}.", 1)])
+        pdf_real(c / f"Rojas_201{i}_Sueño_layout.pdf", UNO, f"{DOS}\nOtro párrafo distinto {i}.")
+    doc(tmp / "docs", "dañado", {"no": "es una lista"})
+
+    def todo():
+        b, vistos = B.Biblioteca(":memory:"), []
+        r = b.actualizar([tmp / "docs"], usar_zotero=False, avisar=lambda i, n: vistos.append((i, n)))
+        assert r[0] == 5 and [x[0] for x in r[2]] == ["dañado_content_list.json"], r
+        assert vistos == [(i, 6) for i in range(1, 7)], vistos
+        return sorted(tuple(x) for x in b.db.execute(
+            "SELECT d.titulo, d.autores, d.anio, texto, pagina, cortes, dudosa FROM parrafos JOIN docs d ON d.id = doc"))
+    leidos, original = [], L.leer_varios
+
+    def espia(tareas):
+        f = original(tareas)
+        leidos.extend(f.values())
+        return f
+    L.leer_varios = espia
+    try:
+        con = todo()
+        assert sum(f.result() is not None for f in leidos) == 5, "no trabajaron los ayudantes"
+        ejecutable, sys.executable = sys.executable, str(tmp / "no_existe.exe")
+        try:
+            assert todo() == con
+        finally:
+            sys.executable = ejecutable
+    finally:
+        L.leer_varios = original
+    assert len(con) == 10 and con[0][1] == "Rojas" and any(x[5] for x in con), con
+
+
+def prueba_se_puede_buscar_mientras_lee(tmp):
+    base = tmp / "b.db"
+    doc(tmp / "docs", "a", [t(UNO, 0)], AUTOR)
+    b = B.Biblioteca(base)
+    b.actualizar([tmp / "docs"], usar_zotero=False)
+    doc(tmp / "docs", "b", [t(DOS, 0)], AUTOR)
+    leyendo, seguir, original = threading.Event(), threading.Event(), B.leer
+
+    def lento(*a):
+        leyendo.set()
+        assert seguir.wait(10)
+        return original(*a)
+
+    def indexar():
+        c = B.Biblioteca(base)
+        c.actualizar([tmp / "docs"], usar_zotero=False)
+        c.cerrar()
+    B.leer = lento
+    hilo = threading.Thread(target=indexar)
+    try:
+        hilo.start()
+        assert leyendo.wait(10)
+        hallado = []
+        busca = threading.Thread(target=lambda: hallado.append(abre_y_busca(base, "guerra")), daemon=True)
+        busca.start()
+        busca.join(5)
+        assert hallado == [1], "la búsqueda esperó a que terminara de leer"
+    finally:
+        seguir.set()
+        hilo.join(10)
+        B.leer = original
+    assert b.buscar("memoria")[1] == 1
+    b.cerrar()
+
+
+def abre_y_busca(base, q):
+    b = B.Biblioteca(base)
+    try:
+        return b.buscar(q)[1]
+    finally:
         b.cerrar()
 
 

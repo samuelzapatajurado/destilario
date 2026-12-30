@@ -25,13 +25,14 @@ from collections import Counter
 import html
 import json
 import os
+from concurrent.futures import as_completed
 from pathlib import Path
 import re
 import sqlite3
 import threading
 import unicodedata
 
-from destilario import cotejo, identidad, pulido
+from destilario import cotejo, identidad, lector, pulido
 
 SUFIJO = "_content_list.json"
 VERSION_INDICE = 4          # subirlo obliga a reindexar (conservando tabla manual)
@@ -494,6 +495,65 @@ def conversiones(raices):
                         yield ruta
 
 
+def _pdf_de(ruta, datos, ultima):
+    """El PDF que quedó junto a la conversión, para cotejar; vacío si no hay o si sus
+    páginas no son las de los párrafos."""
+    nombre = ruta.name[:-len(SUFIJO)]
+    copia = next((c for c in (ruta.with_name(nombre + "_layout.pdf"), ruta.with_name(nombre + "_origin.pdf"))
+                  if c.is_file()), None)
+    tramo = _RE_TRAMO.fullmatch(str(datos.get("paginas_convertidas", "")))
+    pdf = cotejo.Pdf(copia, int(tramo.group(1)) - 1 if tramo else 0)
+    return pdf if ultima - pdf.desfase <= len(pdf) else cotejo.Pdf(None)
+
+
+def leer(ruta, md):
+    """Lo que la Biblioteca guarda de una conversión, sin tocar la base: puede correr en
+    otro proceso, así que solo devuelve datos que caben en un JSON."""
+    bloques = json.loads(ruta.read_text(encoding="utf-8"))
+    if not isinstance(bloques, list):
+        raise ValueError("no es una lista de párrafos")
+    bloques = [b for b in bloques if isinstance(b, dict)]
+    impresas = pulido.paginas_impresas(bloques)
+    datos = _encabezado(md) if md else {}
+    nombre = ruta.name[:-len(SUFIJO)]
+    # Por si ni el encabezado ni Zotero dicen de quién es.
+    del_archivo = ("", "")
+    for candidato in (nombre, ruta.parent.name, datos.get("origen", "")):
+        a, n = del_nombre(candidato)
+        if a and n:
+            del_archivo = (con_tildes(a, bloques), str(n))
+            break
+    paginas = {pulido._pagina(b) for b in bloques} - {None}
+    parrafos = _leer_parrafos(bloques)
+    if not any("saltos" in b for b in bloques):
+        _cotejar(parrafos, lambda: _pdf_de(ruta, datos, max(paginas)))
+    filas = []
+    for u in _unir_entre_paginas(parrafos):
+        t, p, cortes = u["texto"], u["pagina"], u["cortes"]
+        if len(t) < 3 or _RE_REFERENCIA.match(t) or es_sumario(t):
+            continue
+        while cortes and cortes[0][0] == 0:
+            p, cortes = cortes[0][1], cortes[1:]
+        filas.append((t, p, impresas.get(p, ""),
+                      json.dumps([(c, q, impresas.get(q, "")) for c, q in cortes]) if cortes else "",
+                      u["dudosa"]))
+    return dict(titulo=pulido.titulo_limpio(limpio(datos.get("titulo", ""))) or nombre,
+                autores=datos.get("autores", ""), anio=str(datos.get("anio", "") or ""),
+                doi=datos.get("doi", ""), del_archivo=del_archivo, paginas=len(paginas), filas=filas)
+
+
+def _de_quien(leido, usar_zotero):
+    """(autores, año): del encabezado, de Zotero o del nombre del archivo."""
+    autores, anio = leido["autores"], leido["anio"]
+    if not (autores and anio):
+        ficha = identidad.ficha_de(leido["doi"], leido["titulo"], usar_zotero=usar_zotero)
+        if ficha and ficha.get("autores") and ficha.get("anio"):
+            autores, anio = identidad.autores_en_texto(ficha["autores"]), str(ficha["anio"])
+    if not (autores and anio) and leido["del_archivo"][0]:
+        autores, anio = leido["del_archivo"]
+    return autores, anio
+
+
 class Biblioteca:
     """Cada hilo debe abrir la suya: SQLite no comparte conexiones.
     Las escrituras se serializan con un RLock por ruta y modo WAL."""
@@ -538,28 +598,35 @@ class Biblioteca:
         """Pone al día el índice: lo nuevo, lo cambiado y lo que ya no está.
         Devuelve (nuevos o cambiados, quitados, [(archivo, error)])."""
         rutas = list(conversiones(raices))
+        sellos = {r["json"]: (r["id"], r["sello"]) for r in self.db.execute("SELECT * FROM docs")}
+        hechos, fallos, siguen, faltan = 0, [], set(), []
+        for ruta in rutas:
+            siguen.add(str(ruta))
+            try:
+                st = ruta.stat()
+                md = self._md_de(ruta)
+                st_md = md.stat() if md else None
+                sello = f"{VERSION_INDICE}|{st.st_mtime_ns}|{st.st_size}|{st_md.st_mtime_ns if st_md else 0}"
+                if sellos.get(str(ruta), (0, ""))[1] != sello:
+                    faltan.append((ruta, md, sello))
+            except Exception as e:
+                fallos.append((ruta.name, str(e)))
+        for i, (ruta, md, sello, leido) in enumerate(self._leer_todos(faltan)):
+            if cancelar is not None and cancelar.is_set():
+                return hechos, 0, fallos
+            if avisar:
+                avisar(i + 1, len(faltan))
+            try:
+                # El candado se toma solo para guardar: entretanto se puede buscar.
+                leido = leido or leer(ruta, md)
+                quien = _de_quien(leido, usar_zotero)
+                with self._lock:
+                    self._guardar(ruta, md, sello, leido, *quien)
+                hechos += 1
+            except Exception as e:
+                self.db.rollback()
+                fallos.append((ruta.name, str(e)))
         with self._lock:
-            sellos = {r["json"]: (r["id"], r["sello"]) for r in self.db.execute("SELECT * FROM docs")}
-            hechos, fallos, siguen = 0, [], set()
-            for i, ruta in enumerate(rutas):
-                if cancelar is not None and cancelar.is_set():
-                    return hechos, 0, fallos
-                clave = str(ruta)
-                siguen.add(clave)
-                try:
-                    st = ruta.stat()
-                    md = self._md_de(ruta)
-                    st_md = md.stat() if md else None
-                    sello = f"{VERSION_INDICE}|{st.st_mtime_ns}|{st.st_size}|{st_md.st_mtime_ns if st_md else 0}"
-                    if sellos.get(clave, (0, ""))[1] == sello:
-                        continue
-                    if avisar:
-                        avisar(i + 1, len(rutas))
-                    self._indexar(ruta, md, sello, usar_zotero)
-                    hechos += 1
-                except Exception as e:
-                    self.db.rollback()
-                    fallos.append((ruta.name, str(e)))
             quitados = 0
             for clave, (ident, _) in sellos.items():
                 if clave not in siguen and not Path(clave).exists() and Path(Path(clave).anchor).exists():
@@ -576,64 +643,37 @@ class Biblioteca:
         return next(iter(sorted(ruta.parent.glob("*.md"))), None)
 
     @staticmethod
-    def _pdf_de(ruta, datos, ultima):
-        """El PDF que quedó junto a la conversión, para cotejar; vacío si no hay o si sus
-        páginas no son las de los párrafos."""
-        nombre = ruta.name[:-len(SUFIJO)]
-        copia = next((c for c in (ruta.with_name(nombre + "_layout.pdf"), ruta.with_name(nombre + "_origin.pdf"))
-                      if c.is_file()), None)
-        tramo = _RE_TRAMO.fullmatch(str(datos.get("paginas_convertidas", "")))
-        pdf = cotejo.Pdf(copia, int(tramo.group(1)) - 1 if tramo else 0)
-        return pdf if ultima - pdf.desfase <= len(pdf) else cotejo.Pdf(None)
+    def _leer_todos(faltan):
+        """(ruta, md, sello, lo leído) de cada documento, a medida que están. Si son
+        varios se leen a la vez (ver lector.py); lo que falte leer va en None."""
+        if len(faltan) < 3:
+            for ruta, md, sello in faltan:
+                yield ruta, md, sello, None
+            return
+        futuros = lector.leer_varios([(ruta, md) for ruta, md, _ in faltan])
+        de_quien = {futuros[ruta, md]: (ruta, md, sello) for ruta, md, sello in faltan}
+        try:
+            for f in as_completed(de_quien):
+                yield *de_quien[f], f.result()
+        finally:
+            for f in de_quien:
+                f.cancel()
 
     def _olvidar(self, ident):
         self.db.execute("DELETE FROM parrafos WHERE doc = ?", (ident,))
         self.db.execute("DELETE FROM docs WHERE id = ?", (ident,))
 
-    def _indexar(self, ruta, md, sello, usar_zotero):
-        bloques = json.loads(ruta.read_text(encoding="utf-8"))
-        if not isinstance(bloques, list):
-            raise ValueError("no es una lista de párrafos")
-        bloques = [b for b in bloques if isinstance(b, dict)]
-        impresas = pulido.paginas_impresas(bloques)
-        datos = _encabezado(md) if md else {}
-        nombre = ruta.name[:-len(SUFIJO)]
-        titulo = pulido.titulo_limpio(limpio(datos.get("titulo", ""))) or nombre
-        autores, anio = datos.get("autores", ""), str(datos.get("anio", "") or "")
-        if not (autores and anio):
-            ficha = identidad.ficha_de(datos.get("doi", ""), titulo, usar_zotero=usar_zotero)
-            if ficha and ficha.get("autores") and ficha.get("anio"):
-                autores, anio = identidad.autores_en_texto(ficha["autores"]), str(ficha["anio"])
-        if not (autores and anio):
-            for candidato in (nombre, ruta.parent.name, datos.get("origen", "")):
-                a, n = del_nombre(candidato)
-                if a and n:
-                    autores, anio = con_tildes(a, bloques), str(n)
-                    break
+    def _guardar(self, ruta, md, sello, leido, autores, anio):
         viejo = self.db.execute("SELECT id FROM docs WHERE json = ?", (str(ruta),)).fetchone()
         if viejo:
             self._olvidar(viejo["id"])
-        paginas = {pulido._pagina(b) for b in bloques} - {None}
         ident = self.db.execute(
             "INSERT INTO docs(json, carpeta, md, titulo, autores, anio, sello, paginas) "
             "VALUES(?,?,?,?,?,?,?,?)",
-            (str(ruta), str(ruta.parent), str(md or ""), titulo, autores, anio, sello,
-             len(paginas))).lastrowid
-        parrafos = _leer_parrafos(bloques)
-        if not any("saltos" in b for b in bloques):
-            _cotejar(parrafos, lambda: self._pdf_de(ruta, datos, max(paginas)))
-        filas = []
-        for u in _unir_entre_paginas(parrafos):
-            t, p, cortes = u["texto"], u["pagina"], u["cortes"]
-            if len(t) < 3 or _RE_REFERENCIA.match(t) or es_sumario(t):
-                continue
-            while cortes and cortes[0][0] == 0:
-                p, cortes = cortes[0][1], cortes[1:]
-            filas.append((t, ident, p, impresas.get(p, ""),
-                          json.dumps([(c, q, impresas.get(q, "")) for c, q in cortes]) if cortes else "",
-                          u["dudosa"]))
-        self.db.executemany("INSERT INTO parrafos(texto, doc, pagina, impresa, cortes, dudosa) "
-                            "VALUES(?,?,?,?,?,?)", filas)
+            (str(ruta), str(ruta.parent), str(md or ""), leido["titulo"], autores, anio, sello,
+             leido["paginas"])).lastrowid
+        self.db.executemany("INSERT INTO parrafos(doc, texto, pagina, impresa, cortes, dudosa) "
+                            "VALUES(?,?,?,?,?,?)", [(ident, *f) for f in leido["filas"]])
         self.db.commit()
 
     # ---- preguntar ----

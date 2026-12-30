@@ -51,16 +51,29 @@ def paginas_del_pdf(ruta):
             pdf.close()
 
 
+_RE_SIGNOS = re.compile(r"[\W_]+")
+
+
+def letras(texto):
+    """Letras y números seguidos, sin tildes ni signos. Así no estorban espacios,
+    guiones ni ligaduras."""
+    return _RE_SIGNOS.sub("", unicodedata.normalize("NFKD", texto).lower().replace("ς", "σ"))
+
+
+_LETRAS_DE = {}
+
+
 def pegar(texto):
-    """(letras y números seguidos, sin tildes ni signos; a qué posición del texto
-    corresponde cada uno). Así no estorban espacios, guiones ni ligaduras."""
-    letras, donde = [], []
+    """(letras(texto), a qué posición del texto corresponde cada una). Es mucho más lenta."""
+    salida, donde = [], []
     for i, c in enumerate(texto):
-        for x in unicodedata.normalize("NFKD", c).lower():
-            if x.isalnum():
-                letras.append(x)
-                donde.append(i)
-    return "".join(letras), donde
+        x = _LETRAS_DE.get(c)
+        if x is None:
+            x = _LETRAS_DE[c] = letras(c)
+        if x:
+            salida.append(x)
+            donde.extend([i] * len(x))
+    return "".join(salida), donde
 
 
 class Pdf:
@@ -82,7 +95,7 @@ class Pdf:
 
     def pegada(self, pagina):
         if pagina not in self._pegadas:
-            self._pegadas[pagina] = pegar(self._cruda(pagina))[0]
+            self._pegadas[pagina] = letras(self._cruda(pagina))
         return self._pegadas[pagina]
 
     def palabras(self, pagina):
@@ -116,11 +129,12 @@ def ubicar(texto, pagina, pdf, puede_cruzar=True):
     dice si el final del párrafo se encontró donde los cortes dicen que está.
     puede_cruzar: solo el último párrafo de una página puede seguir en otra; sirve
     para aceptar como prueba un final muy corto."""
-    k, donde = pegar(texto)
+    k = letras(texto)
     if not k or not len(pdf):
         return [], False
     if k in pdf.pegada(pagina):
         return [], True
+    donde = pegar(texto)[1]
     # Los comienzos de palabra, en la numeración de k.
     comienzos = [i for i in range(len(k)) if donde[i] == 0 or
                  (i and donde[i] != donde[i - 1] and texto[donde[i] - 1].isspace())]
@@ -240,9 +254,9 @@ def con_iniciales(texto, pagina, pdf):
             return w
         entera = next(iter(posibles))
         hoja = pdf.pegada(pagina)
-        sigue = pegar(texto[m.start():m.end() + 30])[0][:len(w) + 10]
-        antes = pegar(texto[max(0, m.start() - 12):m.start()])[0][-4:]
-        if pegar(entera[0])[0] + sigue not in hoja or (len(antes) >= 2 and antes + sigue in hoja):
+        sigue = letras(texto[m.start():m.end() + 30])[:len(w) + 10]
+        antes = letras(texto[max(0, m.start() - 12):m.start()])[-4:]
+        if letras(entera[0]) + sigue not in hoja or (len(antes) >= 2 and antes + sigue in hoja):
             return w
         return entera
     return re.sub(r"(?<![^\s(“«\"])[^\W\d_]{3,}", una, texto)
