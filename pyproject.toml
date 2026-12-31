@@ -10,7 +10,7 @@ readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.11,<3.14"
 authors = [
-    { name = "Samuel Zapata Jurado", email = "samuel.zapata@uniminuto.edu.co" },
+    { name = "Samuel Zapata Jurado", email = "samuel.zapata.ju@uniminuto.edu.co" },
 ]
 keywords = [
     "markdown",
