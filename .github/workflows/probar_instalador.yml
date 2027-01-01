@@ -45,7 +45,7 @@ jobs:
             "Quito: $($p.DisplayName) (código $($m.ExitCode))"
           }
           $siguen = Get-ItemProperty $raices -ErrorAction SilentlyContinue |
-            Where-Object DisplayName -Match 'Microsoft Visual C\+\+ .*x64.*Minimum Runtime'
+            Where-Object DisplayName -Match 'Microsoft Visual C\+\+ (v14|2015|2017|2019|2022|2026).*x64.*Minimum Runtime'
           if ($siguen) { $siguen.DisplayName; throw 'Visual C++ sigue instalado: la prueba no valdría.' }
           # Los que estaban en uso quedan hasta reiniciar: se renombran. Los clr0400 son de Windows.
           $dll = { Get-Item C:\Windows\System32\msvcp140*.dll, C:\Windows\System32\vcruntime140*.dll -ErrorAction SilentlyContinue |
