@@ -41,11 +41,17 @@ jobs:
             cmd /c $p.QuietUninstallString
           }
           foreach ($p in $vc | Where-Object DisplayName -Match 'Runtime') {
-            "Quito: $($p.DisplayName)"
-            Start-Process msiexec -ArgumentList "/x $($p.PSChildName) /qn /norestart IGNOREDEPENDENCIES=ALL" -Wait
+            $m = Start-Process msiexec -ArgumentList "/x $($p.PSChildName) /qn /norestart IGNOREDEPENDENCIES=ALL" -Wait -PassThru
+            "Quito: $($p.DisplayName) (código $($m.ExitCode))"
           }
-          $quedan = Get-Item C:\Windows\System32\msvcp140*.dll, C:\Windows\System32\vcruntime140*.dll -ErrorAction SilentlyContinue
-          if ($quedan) { $quedan.FullName; throw 'Visual C++ sigue instalado: la prueba no valdría.' }
+          $siguen = Get-ItemProperty $raices -ErrorAction SilentlyContinue |
+            Where-Object DisplayName -Match 'Microsoft Visual C\+\+ .*x64.*Minimum Runtime'
+          if ($siguen) { $siguen.DisplayName; throw 'Visual C++ sigue instalado: la prueba no valdría.' }
+          # Los que estaban en uso quedan hasta reiniciar: se renombran. Los clr0400 son de Windows.
+          $dll = { Get-Item C:\Windows\System32\msvcp140*.dll, C:\Windows\System32\vcruntime140*.dll -ErrorAction SilentlyContinue |
+            Where-Object Name -NotMatch 'clr0400' }
+          foreach ($d in & $dll) { "Aparto: $($d.Name) $($d.VersionInfo.FileVersion)"; Rename-Item $d.FullName "$($d.Name).aparte" }
+          if (& $dll) { throw 'Quedan archivos de Visual C++: la prueba no valdría.' }
 
           $wv = Get-Item 'C:\Program Files (x86)\Microsoft\EdgeWebView\Application\*\Installer\setup.exe' -ErrorAction SilentlyContinue
           foreach ($s in $wv) {
