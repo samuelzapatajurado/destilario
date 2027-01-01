@@ -66,6 +66,19 @@ def prueba_falta_webview2(tmp):
     assert len(dichos) == 1 and "WebView2" in dichos[0] and "instalar.bat" in dichos[0], dichos
 
 
+def prueba_la_ventana_cabe_en_la_pantalla(tmp):
+    """Nunca se sale de la zona libre, tampoco en un portátil pequeño."""
+    from destilario.ui_web import app
+
+    for area in [(0, 0, 1920, 1032), (0, 0, 1366, 728), (0, 0, 1024, 720),
+                 (0, 0, 910, 485), (60, 40, 1366, 768), app._zona_libre()]:
+        m = app._medidas_ventana(area)
+        assert area[0] <= m["x"] and m["x"] + m["width"] <= area[2], (area, m)
+        assert area[1] <= m["y"] and m["y"] + m["height"] <= area[3], (area, m)
+    assert app._medidas_ventana((0, 0, 1920, 1032)) == {
+        "width": 1120, "height": 740, "x": 400, "y": 146}
+
+
 def prueba_estado_inicial_y_ajustes(tmp):
     b = crear_bridge(tmp)
     snap = b.estado_inicial()

@@ -6,6 +6,7 @@ de instancia única para que abrir el icono dos veces traiga al frente la ventan
 existente en vez de abrir otra.
 """
 import ctypes
+from ctypes import wintypes
 from pathlib import Path
 import sys
 import traceback
@@ -23,6 +24,32 @@ from destilario.ui_web.instancia_unica import (
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 CLAVE_WEBVIEW2 = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+
+
+def _medidas_ventana(area, ancho: int = 1120, alto: int = 740) -> dict:
+    """Tamaño y lugar de la ventana: centrada y sin salirse de la zona libre.
+
+    `area` es (izquierda, arriba, derecha, abajo), sin la barra de tareas. En un
+    portátil pequeño el tamaño normal dejaba el botón de convertir tapado.
+    """
+    izq, arr, der, aba = area
+    ancho, alto = min(ancho, der - izq), min(alto, aba - arr)
+    return {
+        "width": ancho, "height": alto,
+        "x": izq + (der - izq - ancho) // 2, "y": arr + (aba - arr - alto) // 2,
+    }
+
+
+def _zona_libre():
+    """La pantalla principal sin la barra de tareas, en píxeles sin escala."""
+    try:
+        r = wintypes.RECT()
+        if ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(r), 0):
+            escala = (ctypes.windll.user32.GetDpiForSystem() or 96) / 96
+            return tuple(int(v / escala) for v in (r.left, r.top, r.right, r.bottom))
+    except (AttributeError, OSError):
+        pass
+    return (0, 0, 1280, 720)
 
 
 def _confirmar_cierre_trabajando() -> bool:
@@ -193,8 +220,7 @@ def lanzar_web(
         title=N.TITULO,
         url=index_url,
         js_api=bridge,
-        width=1120,
-        height=740,
+        **_medidas_ventana(_zona_libre()),
         min_size=(440, 460),
         background_color=fondo_ini,
         text_select=True,
