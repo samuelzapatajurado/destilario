@@ -1,11 +1,12 @@
 cff-version: 1.2.0
 message: "Si usas Destilario en una investigación o publicación, cítalo así."
-title: "Destilario"
+title: "Destilario: aplicación de escritorio 100 % local para convertir documentos a Markdown, gestionar una biblioteca citable y verificar citas textuales"
 type: software
 authors:
-  - family-names: "Zapata Jurado"
+  - family-names: "Zapata-Jurado"
     given-names: "Samuel"
     orcid: "https://orcid.org/0009-0007-7958-8888"
+    affiliation: "Corporación Universitaria Minuto de Dios (UNIMINUTO), Programa de Psicología, Grupo GIPSS"
 version: "1.0.0"
 date-released: "2027-01-01"
 license: Apache-2.0

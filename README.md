@@ -117,4 +117,4 @@ Lo que puede hacer el programa de IA:
 
 > Zapata-Jurado, S. (2027). *Destilario: aplicación de escritorio 100 % local para convertir documentos a Markdown, gestionar una biblioteca citable y verificar citas textuales* (Versión 1.0.0) [Software de computación]. https://menteconciencia.com/apps/destilario
 
-Desarrollado por **Samuel Zapata Jurado** (Mente con Ciencia · UNIMINUTO Seccional Bello · Universidad EAFIT).
+Desarrollado por **Samuel Zapata Jurado** ([ORCID 0009-0007-7958-8888](https://orcid.org/0009-0007-7958-8888)), Programa de Psicología (Grupo GIPSS), **Corporación Universitaria Minuto de Dios, UNIMINUTO**.

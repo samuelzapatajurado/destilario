@@ -56,7 +56,7 @@ const PUENTE = `(() => {
         nombre: "Destilario",
         version: "1.0.0",
         autor: "Samuel Zapata Jurado",
-        filiacion: "Psicólogo clínico, Mente con Ciencia\\nDocente investigador, UNIMINUTO (Seccional Bello)\\nDocente e investigador, Universidad EAFIT",
+        filiacion: "Docente investigador, Programa de Psicología (Grupo GIPSS)\\nCorporación Universitaria Minuto de Dios, UNIMINUTO",
         licencia: "Apache 2.0",
         cita_apa: "Zapata-Jurado, S. (2027). Destilario: aplicación de escritorio 100 % local para convertir documentos a Markdown, gestionar una biblioteca citable y verificar citas textuales (Versión 1.0.0) [Software de computación]. https://menteconciencia.com/apps/destilario",
         credito_motor: "El motor de conversión subyacente es MinerU (OpenDataLab, MinerU Open Source License), ejecutado en un entorno aislado.",

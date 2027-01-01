@@ -122,9 +122,8 @@ FIJAS = [s[0] for s in SALIDAS if s[5]]
 
 AUTOR = "Samuel Zapata Jurado"
 AUTOR_FILIACION = (
-    "Psicólogo clínico, Mente con Ciencia\n"
-    "Docente investigador, UNIMINUTO (Seccional Bello)\n"
-    "Docente e investigador, Universidad EAFIT"
+    "Docente investigador, Programa de Psicología (Grupo GIPSS)\n"
+    "Corporación Universitaria Minuto de Dios, UNIMINUTO"
 )
 LICENCIA = "Apache 2.0"
 CITA_APA = (
