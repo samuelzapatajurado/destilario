@@ -1,2 +1,8 @@
 # Windows necesita CRLF en los .bat: con LF, cmd puede no encontrar las etiquetas de goto.
 *.bat text eol=crlf
+
+# No van en el ZIP que se descarga
+.github export-ignore
+.gitattributes export-ignore
+.gitignore export-ignore
+LEEME.md export-ignore

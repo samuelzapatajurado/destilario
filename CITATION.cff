@@ -1,0 +1,24 @@
+cff-version: 1.2.0
+message: "Si usas Destilario en una investigación o publicación, cítalo así."
+title: "Destilario"
+type: software
+authors:
+  - family-names: "Zapata Jurado"
+    given-names: "Samuel"
+    orcid: "https://orcid.org/0009-0007-7958-8888"
+version: "1.0.0"
+date-released: "2027-01-01"
+license: Apache-2.0
+repository-code: "https://github.com/samuelzapatajurado/destilario"
+url: "https://menteconciencia.com/apps/destilario"
+abstract: >-
+  Aplicación de escritorio para Windows que convierte documentos académicos a
+  Markdown, arma una biblioteca con citas APA y página, y verifica las citas
+  textuales de un escrito contra sus fuentes, sin enviar nada a la nube.
+keywords:
+  - citas textuales
+  - APA
+  - Markdown
+  - escritura académica
+  - Obsidian
+  - Zotero

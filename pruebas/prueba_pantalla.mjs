@@ -58,7 +58,7 @@ const PUENTE = `(() => {
         autor: "Samuel Zapata Jurado",
         filiacion: "Psicólogo clínico, Mente con Ciencia\\nDocente investigador, UNIMINUTO (Seccional Bello)\\nDocente e investigador, Universidad EAFIT",
         licencia: "Apache 2.0",
-        cita_apa: "Zapata-Jurado, S. (2026). Destilario: aplicación de escritorio 100 % local para convertir documentos a Markdown, gestionar una biblioteca citable y verificar citas textuales (Versión 1.0.0) [Software de computación]. Medellín, Colombia.",
+        cita_apa: "Zapata-Jurado, S. (2027). Destilario: aplicación de escritorio 100 % local para convertir documentos a Markdown, gestionar una biblioteca citable y verificar citas textuales (Versión 1.0.0) [Software de computación]. https://menteconciencia.com/apps/destilario",
         credito_motor: "El motor de conversión subyacente es MinerU (OpenDataLab, MinerU Open Source License), ejecutado en un entorno aislado.",
         ubicacion: "Aplicaciones Creadas\\\\Destilario",
       },
@@ -161,7 +161,7 @@ const PUENTE = `(() => {
     },
     obtener_registro: async () => [{ texto: "[1/1] Halperin.pdf", nivel: "" }, { texto: "   listo (advanced)", nivel: "ok" }],
     copiar_texto: async () => ({ ok: true }),
-    copiar_cita_app: async () => ({ ok: true, copiado_win: true, texto: "Zapata-Jurado, S. (2026)..." }),
+    copiar_cita_app: async () => ({ ok: true, copiado_win: true, texto: "Zapata-Jurado, S. (2027)..." }),
     abrir_ruta: async () => ({ ok: true }),
   };
 })();`;

@@ -128,10 +128,10 @@ AUTOR_FILIACION = (
 )
 LICENCIA = "Apache 2.0"
 CITA_APA = (
-    f"Zapata-Jurado, S. (2026). {APP_NAME}: aplicación de escritorio 100 % local "
+    f"Zapata-Jurado, S. (2027). {APP_NAME}: aplicación de escritorio 100 % local "
     f"para convertir documentos a Markdown, gestionar una biblioteca citable y "
     f"verificar citas textuales (Versión {VERSION}) [Software de computación]. "
-    "Medellín, Colombia."
+    "https://menteconciencia.com/apps/destilario"
 )
 CREDITO_MOTOR = (
     "El motor de conversión subyacente es MinerU (OpenDataLab, MinerU Open Source License), "

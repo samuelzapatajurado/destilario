@@ -16,7 +16,7 @@ Aplicación de escritorio 100 % local para convertir documentos a Markdown prepa
 
 ## Los dos pasos
 
-1. **`instalar.bat`**: agrega Visual C++ y WebView2 si faltan (`preparar_windows.ps1`), instala el entorno aislado en `C:\Herramientas\mineru4` (MinerU 4.4.6, PyTorch CUDA/CPU, `pywebview` y modelos), comprueba que arranque (`herramientas/comprobar_motor.py`) y deja el icono en el Escritorio y Menú Inicio. Una sola vez; si el motor ya está completo, lo conserva. *(Ya lo tienes listo.)* Para rehacer solo el icono: **`Crear acceso directo.bat`**.
+1. **`instalar.bat`**: agrega Visual C++ y WebView2 si faltan (`preparar_windows.ps1`), instala el entorno aislado en `C:\Herramientas\mineru4` (MinerU 4.4.6, PyTorch CUDA/CPU, `pywebview` y modelos), comprueba que arranque (`herramientas/comprobar_motor.py`) y deja el icono en el Escritorio y Menú Inicio. Una sola vez; si el motor ya está completo, lo conserva. Para rehacer solo el icono: **`Crear acceso directo.bat`**.
 2. **Icono Destilario**: el uso diario, en ventana nativa Edge WebView2 y con instancia única (si abres el icono dos veces, trae al frente la ventana ya abierta).
 
 Desde consola sigue funcionando `convertir.bat` / `convertir.py` (también usado por [[../00_MAPA/MOC_Audiolector|Audiolector]]).

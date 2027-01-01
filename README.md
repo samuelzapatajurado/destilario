@@ -39,7 +39,7 @@ Ningún documento sale de tu computador. No requiere cuentas, suscripciones ni c
 ## Instalación en dos pasos
 
 1. **Descargar Destilario:**
-   En la página del proyecto en GitHub, pulsa el botón verde **Code** y luego **Download ZIP**. Haz clic derecho sobre el ZIP descargado, elige **Extraer todo** y deja la carpeta en un lugar definitivo (por ejemplo, `Documentos`): el icono de la app apunta a ella, así que no la muevas ni la borres después. No abras los archivos desde dentro del ZIP.
+   En [menteconciencia.com/apps/destilario](https://menteconciencia.com/apps/destilario), o en [Releases](https://github.com/samuelzapatajurado/destilario/releases/latest), baja `Destilario_v1.0.0.zip`. Haz clic derecho sobre el ZIP, elige **Extraer todo** y deja la carpeta `Destilario` en un lugar definitivo (por ejemplo, `Documentos`): el icono de la app apunta a ella, así que no la muevas ni la borres después. No abras los archivos desde dentro del ZIP.
 2. **Instalar (una sola vez):**
    Haz doble clic en `instalar.bat`. Al terminar deja el icono **Destilario** en el Escritorio y en el Menú Inicio.
    *(Para instalar el motor en otra ruta, arrastra la carpeta de destino sobre `instalar.bat`.)*
@@ -51,6 +51,7 @@ El instalador hace todo en orden: agrega Visual C++ y WebView2 si faltan (los de
 - En la ventana azul "Windows protegió su PC", pulsa **Más información** y luego **Ejecutar de todas formas**.
 - En la ventana "Abrir archivo: Advertencia de seguridad", pulsa **Ejecutar**.
 - Si falta Visual C++, Windows pide permiso de administrador para instalarlo: comprueba que diga **Microsoft Corporation** y pulsa **Sí**.
+- Si tienes activado **Smart App Control** (Seguridad de Windows › Control de aplicaciones y navegador), Windows 11 puede bloquear la instalación sin dejarte continuar, porque Destilario no tiene firma de pago.
 
 **Qué esperar:** se abre una ventana negra, pide pulsar una tecla para empezar y descarga varios GB; puede tardar bastante según tu internet. No la cierres hasta que diga "DESTILARIO QUEDO INSTALADO". Si algo falla, dice qué paso fue y qué hacer. Si se corta, vuelve a abrir `instalar.bat`: si el motor ya estaba completo lo conserva, y si quedó a medias te pide escribir `SI` para instalarlo de nuevo.
 
@@ -114,6 +115,6 @@ Lo que puede hacer el programa de IA:
 
 ## Cómo citar
 
-> Zapata-Jurado, S. (2026). *Destilario: aplicación de escritorio 100 % local para convertir documentos a Markdown, gestionar una biblioteca citable y verificar citas textuales* (Versión 1.0.0) [Software de computación]. Medellín, Colombia.
+> Zapata-Jurado, S. (2027). *Destilario: aplicación de escritorio 100 % local para convertir documentos a Markdown, gestionar una biblioteca citable y verificar citas textuales* (Versión 1.0.0) [Software de computación]. https://menteconciencia.com/apps/destilario
 
 Desarrollado por **Samuel Zapata Jurado** (Mente con Ciencia · UNIMINUTO Seccional Bello · Universidad EAFIT).
