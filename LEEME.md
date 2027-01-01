@@ -14,11 +14,10 @@ Aplicación de escritorio 100 % local para convertir documentos a Markdown prepa
 
 ---
 
-## Los tres pasos
+## Los dos pasos
 
-1. **`instalar_motor.bat`**: instala el entorno aislado en `C:\Herramientas\mineru4` (MinerU 4.4.6, PyTorch CUDA/CPU, `pywebview` y modelos). Una sola vez. *(Ya lo tienes listo.)*
-2. **`instalar_app.bat`** (o **`Crear acceso directo.bat`**): comprueba `pywebview` y deja el icono **Destilario** en el Escritorio y Menú Inicio.
-3. **Icono Destilario**: el uso diario, en ventana nativa Edge WebView2 y con instancia única (si abres el icono dos veces, trae al frente la ventana ya abierta).
+1. **`instalar.bat`**: agrega Visual C++ y WebView2 si faltan (`preparar_windows.ps1`), instala el entorno aislado en `C:\Herramientas\mineru4` (MinerU 4.4.6, PyTorch CUDA/CPU, `pywebview` y modelos), comprueba que arranque (`herramientas/comprobar_motor.py`) y deja el icono en el Escritorio y Menú Inicio. Una sola vez; si el motor ya está completo, lo conserva. *(Ya lo tienes listo.)* Para rehacer solo el icono: **`Crear acceso directo.bat`**.
+2. **Icono Destilario**: el uso diario, en ventana nativa Edge WebView2 y con instancia única (si abres el icono dos veces, trae al frente la ventana ya abierta).
 
 Desde consola sigue funcionando `convertir.bat` / `convertir.py` (también usado por [[../00_MAPA/MOC_Audiolector|Audiolector]]).
 
@@ -86,11 +85,11 @@ Destilario/
 ├── Destilario.pyw              # Ventana nativa Edge WebView2 (sin consola)
 ├── convertir.py / .bat         # CLI de consola (compatible con Audiolector)
 ├── destilario/                 # Paquete Python (nucleo, motor, mineru_v4, partes, pulido, identidad, biblioteca, verificador, ui_web/)
-├── herramientas/               # generar_icono.py y reunir_licencias.py
+├── herramientas/               # generar_icono.py, reunir_licencias.py y comprobar_motor.py
 ├── licencias/                  # Textos completos de licencias de terceros
 ├── pruebas/                    # Pruebas unitarias, de puente WebView2, de pantalla y de ventana real
 ├── LICENSE / NOTICE / THIRD_PARTY_LICENSES.md / pyproject.toml / README.md
-└── instalar_motor.bat / instalar_app.bat / crear_acceso.ps1 / reparar_gpu.bat / diagnostico_app.bat
+└── instalar.bat / preparar_windows.ps1 / crear_acceso.ps1 / reparar_gpu.bat / diagnostico_app.bat
 ```
 
 ## Red de enlaces

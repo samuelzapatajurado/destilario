@@ -22,6 +22,6 @@ Los siguientes componentes y tipografías de terceros se utilizan como dependenc
 ## Nota sobre el motor MinerU
 
 Destilario **no redistribuye** los binarios ni los pesos de los modelos de MinerU en este repositorio.
-El script `instalar_motor.bat` instala MinerU 4.4.6 desde PyPI y sus modelos desde Hugging Face en un
+El script `instalar.bat` instala MinerU 4.4.6 desde PyPI y sus modelos desde Hugging Face en un
 entorno aislado del usuario (`C:\Herramientas\mineru4`), sujeto a la *MinerU Open Source License*
 (Apache License 2.0 con términos adicionales de umbral comercial y atribución; ver `licencias/mineru.txt`).

@@ -13,9 +13,11 @@ $idApp  = 'SamuelZapataJurado.Destilario'
 # ----------------------------------------------------------------------
 $entorno = $null
 
+# Los dos archivos están en UTF-8; sin decirlo, PowerShell 5.1 daña las tildes
+# de la ruta (un usuario "José", por ejemplo) y no encuentra el motor.
 $motor = Join-Path $appdir 'motor.txt'
 if (Test-Path $motor) {
-    $py = (Get-Content $motor -Raw).Trim()
+    $py = (Get-Content $motor -Raw -Encoding UTF8).Trim()
     if ($py -and (Test-Path $py)) { $entorno = Split-Path (Split-Path $py) }
 }
 
@@ -29,7 +31,7 @@ $pw = $null
 if ($entorno) {
     $cfg = Join-Path $entorno 'pyvenv.cfg'
     if (Test-Path $cfg) {
-        $base = ((Get-Content $cfg | Where-Object { $_ -match '^\s*home\s*=' }) -replace '^\s*home\s*=\s*', '').Trim()
+        $base = ((Get-Content $cfg -Encoding UTF8 | Where-Object { $_ -match '^\s*home\s*=' }) -replace '^\s*home\s*=\s*', '').Trim()
         $cand = Join-Path $base 'pythonw.exe'
         if ($base -and (Test-Path $cand)) { $pw = $cand }
     }
@@ -42,7 +44,7 @@ if ($entorno) {
 if (-not $pw) {
     Write-Host ""
     Write-Host "No se encontro el entorno del motor." -ForegroundColor Yellow
-    Write-Host "Ejecuta primero instalar_motor.bat y vuelve a intentarlo." -ForegroundColor Yellow
+    Write-Host "Ejecuta primero instalar.bat y vuelve a intentarlo." -ForegroundColor Yellow
     if (-not $Callado) { Read-Host "Enter para salir" | Out-Null }
     exit 1
 }

@@ -15,9 +15,9 @@ if exist "%~dp0motor.txt" (
 if not exist "%PY%" (
     echo.
     echo   No encuentro el entorno del motor en:
-    echo   %PY%
+    echo   "%PY%"
     echo.
-    echo   Ejecuta primero instalar_motor.bat
+    echo   Ejecuta primero instalar.bat
     echo.
     pause
     exit /b 1

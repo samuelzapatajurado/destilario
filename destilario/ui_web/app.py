@@ -10,6 +10,7 @@ from pathlib import Path
 import sys
 import traceback
 from typing import Optional
+import winreg
 
 from destilario import nucleo as N
 from destilario.ui_web.bridge import DestilarioBridge
@@ -21,6 +22,7 @@ from destilario.ui_web.instancia_unica import (
 )
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+CLAVE_WEBVIEW2 = r"Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 
 
 def _confirmar_cierre_trabajando() -> bool:
@@ -37,6 +39,26 @@ def _confirmar_cierre_trabajando() -> bool:
         except Exception:
             pass
     return True
+
+
+def _hay_webview2() -> bool:
+    """Dice si Windows tiene WebView2, que dibuja la ventana.
+
+    Windows 10 puede no traerlo. Sin él, pywebview abre con el motor de Internet
+    Explorer y la ventana queda en blanco, sin decir por qué.
+    """
+    for raiz, base in (
+        (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node"),
+        (winreg.HKEY_LOCAL_MACHINE, "SOFTWARE"),
+        (winreg.HKEY_CURRENT_USER, "Software"),
+    ):
+        try:
+            with winreg.OpenKey(raiz, base + "\\" + CLAVE_WEBVIEW2) as clave:
+                if winreg.QueryValueEx(clave, "pv")[0] not in ("", "0.0.0.0"):
+                    return True
+        except OSError:
+            continue
+    return False
 
 
 def _mostrar_error_arranque(detalle: str) -> None:
@@ -137,7 +159,16 @@ def lanzar_web(
             candado.liberar()
         _mostrar_error_arranque(
             "Falta el paquete pywebview en el entorno.\n"
-            "Ejecuta instalar_app.bat para instalarlo.\n\n" + str(exc)
+            "Ejecuta instalar.bat para instalarlo.\n\n" + str(exc)
+        )
+        return
+
+    if not _hay_webview2():
+        if candado is not None:
+            candado.liberar()
+        _mostrar_error_arranque(
+            "Falta WebView2, la pieza de Microsoft que dibuja la ventana.\n"
+            "Ejecuta instalar.bat: la descarga e instala. Lo que ya tienes se conserva."
         )
         return
 

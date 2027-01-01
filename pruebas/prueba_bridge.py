@@ -51,6 +51,21 @@ def crear_bridge(tmp: Path) -> DestilarioBridge:
     )
 
 
+def prueba_falta_webview2(tmp):
+    """Sin WebView2 la app lo dice y no abre una ventana en blanco."""
+    from destilario.ui_web import app
+
+    assert app._hay_webview2() is True
+    clave, mostrar, dichos = app.CLAVE_WEBVIEW2, app._mostrar_error_arranque, []
+    app.CLAVE_WEBVIEW2 = r"Microsoft\EdgeUpdate\Clients\{no-existe}"
+    app._mostrar_error_arranque = dichos.append
+    try:
+        app.lanzar_web(instancia_unica=False, comprobar_motor=False)
+    finally:
+        app.CLAVE_WEBVIEW2, app._mostrar_error_arranque = clave, mostrar
+    assert len(dichos) == 1 and "WebView2" in dichos[0] and "instalar.bat" in dichos[0], dichos
+
+
 def prueba_estado_inicial_y_ajustes(tmp):
     b = crear_bridge(tmp)
     snap = b.estado_inicial()

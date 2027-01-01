@@ -264,7 +264,7 @@
     }
     if (!m.motor) {
       $("motor-banner-title").textContent = "No encuentro el motor de conversión (MinerU).";
-      $("motor-banner-desc").textContent = "Ejecuta instalar_motor.bat y vuelve a abrir Destilario.";
+      $("motor-banner-desc").textContent = "Ejecuta instalar.bat y vuelve a abrir Destilario.";
       banner.classList.remove("oculto");
     } else if (!m.cuda) {
       $("motor-banner-title").textContent = "La tarjeta gráfica no está disponible.";

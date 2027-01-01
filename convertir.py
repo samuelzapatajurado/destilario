@@ -166,7 +166,7 @@ def comando_mineru():
             continue
 
     log("ERROR: no encuentro el motor de MinerU.")
-    log("Ejecuta primero instalar_motor.bat")
+    log("Ejecuta primero instalar.bat")
     sys.exit(1)
 
 

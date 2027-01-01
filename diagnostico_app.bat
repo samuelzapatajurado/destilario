@@ -15,14 +15,14 @@ echo   Python:  %PY%
 echo.
 
 if not exist "%PY%" (
-    echo   ERROR: no existe ese python. Ejecuta instalar_motor.bat.
+    echo   ERROR: no existe ese python. Ejecuta instalar.bat.
     pause
     exit /b 1
 )
 
 echo   Comprobando componentes...
-"%PY%" -c "import webview; print('   pywebview ....... OK')" 2>nul || echo    pywebview ....... FALTA (ejecuta instalar_app.bat)
-"%PY%" -c "import mineru; print('   mineru .......... OK')" 2>nul || echo    mineru .......... FALTA (ejecuta instalar_motor.bat)
+"%PY%" -c "import webview; print('   pywebview ....... OK')" 2>nul || echo    pywebview ....... FALTA (ejecuta instalar.bat)
+"%PY%" -c "import mineru; print('   mineru .......... OK')" 2>nul || echo    mineru .......... FALTA (ejecuta instalar.bat)
 "%PY%" -c "import torch; print('   GPU CUDA ........ ' + ('SI (' + torch.cuda.get_device_name(0) + ')' if torch.cuda.is_available() else 'NO (CPU)'))" 2>nul
 echo.
 echo   Abriendo Destilario con consola visible:

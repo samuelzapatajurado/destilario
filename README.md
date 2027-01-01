@@ -30,28 +30,31 @@ Ningún documento sale de tu computador. No requiere cuentas, suscripciones ni c
 
 ## Requisitos
 
-- **Sistema operativo:** Windows 10 (1903 o superior) o Windows 11 de 64 bits (con Edge WebView2, incluido en Windows).
+- **Sistema operativo:** Windows 10 (1903 o superior) o Windows 11 de 64 bits con procesador Intel o AMD. El instalador agrega, si faltan, dos piezas gratuitas de Microsoft: Visual C++ y WebView2.
 - **GPU (recomendada):** NVIDIA con al menos 8 GB de VRAM para calidad máxima (`advanced`). Sin GPU NVIDIA funciona automáticamente en modo liviano por CPU (`basic`).
 - **Espacio en disco:** ~6 GB para el entorno aislado y modelos (~2,5 GB sin GPU NVIDIA) + al menos 20 GB libres durante conversiones exigentes.
 
 ---
 
-## Instalación en tres pasos
+## Instalación en dos pasos
 
 1. **Descargar Destilario:**
    En la página del proyecto en GitHub, pulsa el botón verde **Code** y luego **Download ZIP**. Haz clic derecho sobre el ZIP descargado, elige **Extraer todo** y deja la carpeta en un lugar definitivo (por ejemplo, `Documentos`): el icono de la app apunta a ella, así que no la muevas ni la borres después. No abras los archivos desde dentro del ZIP.
-2. **Instalar el motor y la interfaz (una sola vez):**
-   Ejecuta `instalar_motor.bat`. Instala `uv`, crea un entorno aislado de Python 3.12 en `C:\Herramientas\mineru4`, instala MinerU 4.4.6, PyTorch (CUDA si detecta GPU NVIDIA, o CPU) y `pywebview`, y descarga los modelos (~3 GB con GPU NVIDIA; ~0,8 GB sin ella).
-   *(Para instalar en otra ruta, arrastra la carpeta de destino sobre `instalar_motor.bat`.)*
-3. **Crear los accesos directos:**
-   Ejecuta `instalar_app.bat` (o `Crear acceso directo.bat`). Deja el icono **Destilario** en el Escritorio y el Menú Inicio.
+2. **Instalar (una sola vez):**
+   Haz doble clic en `instalar.bat`. Al terminar deja el icono **Destilario** en el Escritorio y en el Menú Inicio.
+   *(Para instalar el motor en otra ruta, arrastra la carpeta de destino sobre `instalar.bat`.)*
+
+El instalador hace todo en orden: agrega Visual C++ y WebView2 si faltan (los descarga de Microsoft y comprueba su firma), instala `uv`, crea un entorno aislado de Python 3.12 en `C:\Herramientas\mineru4`, instala MinerU 4.4.6, PyTorch (CUDA si detecta GPU NVIDIA, o CPU) y `pywebview`, comprueba que el motor arranque, descarga los modelos (~3 GB con GPU NVIDIA; ~0,8 GB sin ella) y crea los iconos.
 
 **Si Windows muestra una advertencia** al abrir un `.bat`, es porque el archivo viene de internet y no tiene firma digital de pago. Puedes leer su contenido antes de abrirlo (clic derecho › **Editar**). Para continuar:
 
 - En la ventana azul "Windows protegió su PC", pulsa **Más información** y luego **Ejecutar de todas formas**.
 - En la ventana "Abrir archivo: Advertencia de seguridad", pulsa **Ejecutar**.
+- Si falta Visual C++, Windows pide permiso de administrador para instalarlo: comprueba que diga **Microsoft Corporation** y pulsa **Sí**.
 
-**Qué esperar:** el paso 2 abre una ventana negra, pide pulsar una tecla para empezar y descarga varios GB; puede tardar bastante según tu internet. No la cierres hasta que diga "INSTALACION DEL MOTOR TERMINADA". Si se corta, vuelve a abrir `instalar_motor.bat`: te pedirá escribir `SI` para empezar de nuevo.
+**Qué esperar:** se abre una ventana negra, pide pulsar una tecla para empezar y descarga varios GB; puede tardar bastante según tu internet. No la cierres hasta que diga "DESTILARIO QUEDO INSTALADO". Si algo falla, dice qué paso fue y qué hacer. Si se corta, vuelve a abrir `instalar.bat`: si el motor ya estaba completo lo conserva, y si quedó a medias te pide escribir `SI` para instalarlo de nuevo.
+
+**Si mueves la carpeta de Destilario,** abre `Crear acceso directo.bat` en la nueva ubicación para que el icono vuelva a funcionar.
 
 **Para desinstalar,** borra la carpeta de Destilario, `C:\Herramientas\mineru4`, `%APPDATA%\Destilario` (tus ajustes y el índice de la Biblioteca) y los accesos directos. Tus documentos convertidos no se tocan, salvo que los hayas guardado dentro de esas carpetas.
 
