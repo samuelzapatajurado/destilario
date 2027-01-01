@@ -17,6 +17,9 @@ set "UV=%USERPROFILE%\.local\bin\uv.exe"
 REM Los errores se miran con "%errorlevel%": "if errorlevel 1" no ve los codigos
 REM negativos, que son los de un programa al que le falta una DLL.
 set "PWSH=powershell -NoProfile -ExecutionPolicy Bypass"
+REM Abierto desde PowerShell 7, este heredaria sus modulos, que no le sirven, y
+REM no podria comprobar la firma de Microsoft. Vacia, usa los suyos.
+set "PSModulePath="
 
 echo ==========================================================
 echo   INSTALAR DESTILARIO
