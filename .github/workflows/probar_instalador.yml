@@ -1,0 +1,149 @@
+# Instala Destilario en un Windows ajeno, como lo haría un usuario: con el ZIP de
+# GitHub, sin Visual C++ ni Python a la mano, y en carpetas con tildes y espacios.
+# Se lanza a mano (pestaña Actions) porque gasta minutos.
+name: Probar el instalador
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  instalar:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - caso: motor en su carpeta normal
+            motor: C:\Herramientas\mineru4
+          - caso: motor en carpeta con tildes
+            motor: C:\Motor de Íñigo (prueba)
+    name: ${{ matrix.caso }}
+    env:
+      APP: C:\Mis programas de Íñigo\Destilario (1)
+      MOTOR: ${{ matrix.motor }}
+      MOTOR_ES_NORMAL: ${{ matrix.motor == 'C:\Herramientas\mineru4' }}
+    steps:
+      - name: Dejar Windows sin Visual C++ ni WebView2
+        run: |
+          $raices = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*',
+                    'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+          $vc = Get-ItemProperty $raices -ErrorAction SilentlyContinue |
+            Where-Object DisplayName -Match 'Microsoft Visual C\+\+ (v14|2015|2017|2019|2022|2026).*x64'
+          # Primero los paquetes y luego las partes que Visual Studio deja retenidas
+          foreach ($p in $vc | Where-Object QuietUninstallString) {
+            "Quito: $($p.DisplayName)"
+            cmd /c $p.QuietUninstallString
+          }
+          foreach ($p in $vc | Where-Object DisplayName -Match 'Runtime') {
+            "Quito: $($p.DisplayName)"
+            Start-Process msiexec -ArgumentList "/x $($p.PSChildName) /qn /norestart IGNOREDEPENDENCIES=ALL" -Wait
+          }
+          $quedan = Get-Item C:\Windows\System32\msvcp140*.dll, C:\Windows\System32\vcruntime140*.dll -ErrorAction SilentlyContinue
+          if ($quedan) { $quedan.FullName; throw 'Visual C++ sigue instalado: la prueba no valdría.' }
+
+          $wv = Get-Item 'C:\Program Files (x86)\Microsoft\EdgeWebView\Application\*\Installer\setup.exe' -ErrorAction SilentlyContinue
+          foreach ($s in $wv) {
+            Start-Process $s.FullName '--uninstall --msedgewebview --system-level --verbose-logging --force-uninstall' -Wait
+          }
+          $m = Get-CimInstance Win32_ComputerSystem
+          "Memoria: {0:n1} GB. Disco libre: {1:n1} GB" -f ($m.TotalPhysicalMemory / 1GB), ((Get-PSDrive C).Free / 1GB)
+          exit 0
+
+      - name: Descargar el ZIP de GitHub y extraerlo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $zip = "$env:RUNNER_TEMP\destilario.zip"
+          Invoke-WebRequest "https://api.github.com/repos/$env:GITHUB_REPOSITORY/zipball/$env:GITHUB_SHA" `
+            -Headers @{ Authorization = "Bearer $env:GH_TOKEN" } -OutFile $zip
+          Expand-Archive $zip "$env:RUNNER_TEMP\zip"
+          New-Item -ItemType Directory (Split-Path $env:APP) | Out-Null
+          Move-Item (Get-Item "$env:RUNNER_TEMP\zip\*").FullName $env:APP
+          Get-ChildItem $env:APP | Select-Object Name, Length
+
+      - name: La revisión nota que falta Visual C++
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File "$env:APP\preparar_windows.ps1" -SoloRevisar
+          if ($LASTEXITCODE -ne 1) { throw "Debía avisar que falta y salió con $LASTEXITCODE" }
+          exit 0
+
+      - name: Abrir el .bat dentro del ZIP avisa y no instala
+        run: |
+          New-Item -ItemType Directory "$env:RUNNER_TEMP\solo" | Out-Null
+          Copy-Item "$env:APP\instalar.bat" "$env:RUNNER_TEMP\solo"
+          & "$env:RUNNER_TEMP\solo\instalar.bat"
+          if ($LASTEXITCODE -ne 1) { throw "Debía fallar y salió con $LASTEXITCODE" }
+          exit 0
+
+      - name: instalar.bat
+        run: |
+          # Solo lo que trae Windows: ni el Python ni las DLL que GitHub pone en el PATH
+          $env:PATH = 'C:\Windows\System32;C:\Windows;C:\Windows\System32\Wbem;C:\Windows\System32\WindowsPowerShell\v1.0'
+          if ($env:MOTOR_ES_NORMAL -eq 'true') { & "$env:APP\instalar.bat" }
+          else { & "$env:APP\instalar.bat" $env:MOTOR }
+          if ($LASTEXITCODE -ne 0) { throw "instalar.bat salió con $LASTEXITCODE" }
+
+      - name: Convertir un PDF inventado
+        run: |
+          $py = (Get-Content "$env:APP\motor.txt" -Encoding utf8).Trim()
+          if ($py -ne "$env:MOTOR\.venv\Scripts\python.exe") { throw "motor.txt dice $py" }
+          & $py "$env:APP\pruebas\prueba_instalada.py" "$env:RUNNER_TEMP\Lecturas de Íñigo"
+          if ($LASTEXITCODE -ne 0) { throw 'La conversión falló' }
+
+      - name: Otras pruebas de la app
+        run: |
+          $py = (Get-Content "$env:APP\motor.txt" -Encoding utf8).Trim()
+          foreach ($p in 'bridge', 'biblioteca', 'cotejo', 'verificador', 'ventana_web') {
+            & $py "$env:APP\pruebas\prueba_$p.py"
+            if ($LASTEXITCODE -ne 0) { throw "prueba_$p falló" }
+          }
+
+      - name: Abrir la app con su icono
+        run: |
+          $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Destilario.lnk'
+          $inicio = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Destilario.lnk"
+          foreach ($l in $lnk, $inicio) { if (-not (Test-Path $l)) { throw "No se creó $l" } }
+          $a = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk)
+          "Abre: $($a.TargetPath) $($a.Arguments)"
+          if (-not (Test-Path $a.TargetPath)) { throw 'El icono apunta a un programa que no existe' }
+          Start-Process $lnk
+          foreach ($i in 1..60) {
+            Start-Sleep 1
+            $v = Get-Process pythonw -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -EQ 'Destilario'
+            if ($v) { break }
+          }
+          Start-Sleep 8
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $img = [Drawing.Bitmap]::new($b.Width, $b.Height)
+          [Drawing.Graphics]::FromImage($img).CopyFromScreen(0, 0, 0, 0, $img.Size)
+          $img.Save("$env:RUNNER_TEMP\ventana.png")
+          if (-not $v) { throw 'La ventana no apareció' }
+          if (-not (Get-Process msedgewebview2 -ErrorAction SilentlyContinue)) { throw 'La ventana no usa WebView2' }
+          'La ventana abrió con WebView2'
+
+      - name: Volver a instalar conserva el motor
+        run: |
+          Get-Process pythonw -ErrorAction SilentlyContinue | Stop-Process -Force
+          $env:PATH = 'C:\Windows\System32;C:\Windows;C:\Windows\System32\Wbem;C:\Windows\System32\WindowsPowerShell\v1.0'
+          $salida = & "$env:APP\instalar.bat" $env:MOTOR
+          $salida
+          if ($LASTEXITCODE -ne 0) { throw "salió con $LASTEXITCODE" }
+          if (-not ($salida -match 'se conserva')) { throw 'No conservó el motor' }
+
+      - name: Guardar lo que se vio
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: resultado-${{ strategy.job-index }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}\ventana.png
+            ${{ runner.temp }}\Lecturas de Íñigo
