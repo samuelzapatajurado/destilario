@@ -31,14 +31,14 @@ PARECIDO = 0.6              # desde aqui es "el mismo texto con cambios"
 
 # clave: (rotulo, grupo). El grupo decide el color y si entra en "por revisar".
 ESTADOS = {
-    "texto": ("Texto distinto", "mal"),
-    "ausente": ("No está en la obra", "mal"),
-    "obra": ("Está en otra obra", "mal"),
-    "anio": ("Otro año", "mal"),
-    "pagina": ("Otra página", "ojo"),
+    "texto": ("No coincide: el texto es distinto", "mal"),
+    "ausente": ("No coincide: el texto no está en la obra", "mal"),
+    "obra": ("No coincide: el texto está en otra obra", "mal"),
+    "anio": ("No coincide: el año es otro", "mal"),
+    "pagina": ("No coincide: la página es otra", "mal"),
     "falta_pagina": ("Falta la página", "ojo"),
-    "sin_impresa": ("Página por comprobar", "ojo"),
-    "sin_cita": ("Sin cita", "ojo"),
+    "sin_impresa": ("Falta comprobar la página", "ojo"),
+    "sin_cita": ("Falta la cita", "ojo"),
     "sin_obra": ("No se puede revisar", "nada"),
     "ok": ("Coincide", "bien"),
     # Dialogos, ejemplos, terminos: la mayoria de lo que va entre comillas en
@@ -526,7 +526,8 @@ class Verificador:
         if not obra["del_pdf"] and not primera["impresa"]:
             return "sin_impresa", veces[0], (f"El texto está en la página {primera['pagina']} del PDF, que no "
                                              "tiene número impreso reconocido. Compara con la que citas.")
-        return "pagina", veces[0], f"El texto está en {biblioteca.esta_en(primera)}."
+        return "pagina", veces[0], (f"Las palabras coinciden, pero el texto está en {biblioteca.esta_en(primera)}, "
+                                    "no en la página que citas.")
 
     # ---- el veredicto ----
     def revisar(self, literal):
@@ -569,7 +570,7 @@ class Verificador:
             if v:
                 f = self._fila(i, v[0], texto)
                 return pon("anio", f"El texto está en {biblioteca.quien_y_cuando(f)}, "
-                                   f"{biblioteca.pagina_en_texto(f)}.", f)
+                                   f"{biblioteca.pagina_en_texto(f)}, no en la obra del año que citas.", f)
 
         suyas = [i for _, i in conocidas + probables]
         if suyas:
@@ -627,18 +628,20 @@ def formatear_informe(res, nombre_escrito=""):
     grupos = [ESTADOS[r["estado"]][1] for r in citas]
     bien = grupos.count("bien")
     nada = grupos.count("nada")
-    mirar = len(citas) - bien - nada
+    mal = grupos.count("mal")
+    ojo = grupos.count("ojo")
     lineas.append(
         f"**Resumen:** {len(citas)} citas textuales revisadas · "
-        f"{bien} coinciden · {mirar} por mirar · {nada} sin obra con que comparar."
+        f"{bien} coinciden · {mal} no coinciden · {ojo} por completar o comprobar · "
+        f"{nada} sin obra con que comparar."
     )
     lineas.append("")
 
     orden = {"mal": 0, "ojo": 1, "nada": 2, "bien": 3}
     citas_ordenadas = sorted(citas, key=lambda r: (orden.get(ESTADOS[r["estado"]][1], 9), r.get("orden", 0)))
     secciones = [
-        ("mal", "## Por corregir"),
-        ("ojo", "## Por revisar"),
+        ("mal", "## No coinciden"),
+        ("ojo", "## Por completar o comprobar"),
         ("nada", "## Sin obra con que comparar"),
         ("bien", "## Coinciden"),
     ]

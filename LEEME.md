@@ -52,7 +52,7 @@ Al abrir Destilario por primera vez, si aún no existen esos archivos pero exist
 
 ### 3. Verificar
 - Elige o suelta un Word (`.docx`), PDF, `.md` o `.txt`. Compara cada cita textual (comillas o bloque) con las obras de tu Biblioteca.
-- Permite filtrar **Todas / Por mirar**, **Volver a revisar** con un clic, **Completar autor y año** directamente cuando encuentra el texto en una obra sin metadatos (re-verificando al guardar), **Copiar con la cita corregida**, **Copiar informe** y **Guardar informe (.md)**.
+- Permite filtrar **Todas / Por corregir**, **Volver a revisar** con un clic, **Completar autor y año** directamente cuando encuentra el texto en una obra sin metadatos (re-verificando al guardar), **Copiar con la cita corregida**, **Copiar informe** y **Guardar informe (.md)**.
 - No juzga paráfrasis: de ellas solo indica si la obra está en tu Biblioteca.
 
 ### 4. Historial

@@ -139,7 +139,7 @@ def prueba_cita_la_pagina_del_pasaje(tmp):
                                   f"tarde, los resultados se publicaron” {cita}.", encoding="utf-8")
         return [(x["estado"], x["nota"]) for x in V.verificar(tmp / "e.md", b)["textuales"]]
     assert ver("(Rojas, 2019, p. 502)")[0] == ("ok", "")
-    assert ver("(Rojas, 2019, p. 501)")[0] == ("pagina", "El texto está en la p. 502.")
+    assert ver("(Rojas, 2019, p. 501)")[0] == ("pagina", "Las palabras coinciden, pero el texto está en la p. 502, no en la página que citas.")
     assert ver("(Rojas, 2019, pp. 501-502)")[1] == ("ok", "")
     estado, nota = ver("(Rojas, 2019, p. 501)")[1]
     assert estado == "ok" and "las pp. 501-502" in nota, nota

@@ -1074,11 +1074,9 @@ class DestilarioBridge:
             })
 
         citas = [r for r in textuales_out if r["estado"] != "comillas"]
-        bien = sum(1 for r in citas if r["grupo"] == "bien")
-        nada = sum(1 for r in citas if r["grupo"] == "nada")
-        mirar = len(citas) - bien - nada
+        grupos = [r["grupo"] for r in citas]
         return {
-            "resumen": {"total": len(citas), "bien": bien, "mirar": mirar, "nada": nada},
+            "resumen": {"total": len(citas), **{g: grupos.count(g) for g in ("bien", "mal", "ojo", "nada")}},
             "textuales": textuales_out,
             "parafrasis": res.get("parafrasis") or [],
         }

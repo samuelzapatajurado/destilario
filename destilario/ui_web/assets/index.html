@@ -54,41 +54,41 @@
               class="sidebar-toggle"
               id="btn-sidebar-toggle"
               type="button"
-              title="Plegar la barra lateral"
+              data-letrero="Plegar la barra lateral"
               aria-label="Plegar la barra lateral"
               aria-expanded="true"
             ></button>
           </div>
 
           <nav class="sidebar-nav" role="tablist" aria-label="Secciones de Destilario">
-            <button class="nav-item active" role="tab" aria-selected="true" data-tab="convertir" id="tab-convertir" type="button" title="Convertir">
+            <button class="nav-item active" role="tab" aria-selected="true" data-tab="convertir" id="tab-convertir" type="button" data-letrero="Convertir" aria-label="Convertir">
               <span class="nav-item-main">
                 <span class="nav-ic" id="nav-ic-convertir" aria-hidden="true"></span>
                 <span class="sidebar-lbl">Convertir</span>
               </span>
               <span class="sidebar-lbl nav-badge oculto" id="badge-convertir"></span>
             </button>
-            <button class="nav-item" role="tab" aria-selected="false" data-tab="biblioteca" id="tab-biblioteca" type="button" title="Biblioteca">
+            <button class="nav-item" role="tab" aria-selected="false" data-tab="biblioteca" id="tab-biblioteca" type="button" data-letrero="Biblioteca" aria-label="Biblioteca">
               <span class="nav-item-main">
                 <span class="nav-ic" id="nav-ic-biblioteca" aria-hidden="true"></span>
                 <span class="sidebar-lbl">Biblioteca</span>
               </span>
               <span class="sidebar-lbl nav-badge oculto" id="badge-biblioteca"></span>
             </button>
-            <button class="nav-item" role="tab" aria-selected="false" data-tab="verificar" id="tab-verificar" type="button" title="Verificar citas">
+            <button class="nav-item" role="tab" aria-selected="false" data-tab="verificar" id="tab-verificar" type="button" data-letrero="Verificar citas" aria-label="Verificar citas">
               <span class="nav-item-main">
                 <span class="nav-ic" id="nav-ic-verificar" aria-hidden="true"></span>
                 <span class="sidebar-lbl">Verificar</span>
               </span>
             </button>
-            <button class="nav-item" role="tab" aria-selected="false" data-tab="historial" id="tab-historial" type="button" title="Historial">
+            <button class="nav-item" role="tab" aria-selected="false" data-tab="historial" id="tab-historial" type="button" data-letrero="Historial" aria-label="Historial">
               <span class="nav-item-main">
                 <span class="nav-ic" id="nav-ic-historial" aria-hidden="true"></span>
                 <span class="sidebar-lbl">Historial</span>
               </span>
               <span class="sidebar-lbl nav-badge oculto" id="badge-historial"></span>
             </button>
-            <button class="nav-item" role="tab" aria-selected="false" data-tab="ajustes" id="tab-ajustes" type="button" title="Ajustes">
+            <button class="nav-item" role="tab" aria-selected="false" data-tab="ajustes" id="tab-ajustes" type="button" data-letrero="Ajustes" aria-label="Ajustes">
               <span class="nav-item-main">
                 <span class="nav-ic" id="nav-ic-ajustes" aria-hidden="true"></span>
                 <span class="sidebar-lbl">Ajustes</span>
@@ -98,7 +98,7 @@
         </div>
 
         <div class="sidebar-footer">
-          <div class="sidebar-motor-pill" id="sidebar-motor-pill" title="Estado del motor local">
+          <div class="sidebar-motor-pill" id="sidebar-motor-pill" data-letrero="Comprobando motor…">
             <span class="dot dot-muted" id="sidebar-motor-dot"></span>
             <span class="sidebar-lbl sidebar-motor-txt" id="sidebar-motor-txt">Comprobando motor…</span>
           </div>
@@ -330,7 +330,7 @@
                 <span class="ver-file-chip" id="ver-file-name"></span>
                 <div class="segmented" id="seg-ver-filtro">
                   <button class="seg-btn active" data-vfiltro="todas" type="button">Todas</button>
-                  <button class="seg-btn" data-vfiltro="mirar" type="button">Por mirar</button>
+                  <button class="seg-btn" data-vfiltro="corregir" type="button">Por corregir</button>
                 </div>
               </div>
             </header>

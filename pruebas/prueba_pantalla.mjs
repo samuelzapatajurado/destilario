@@ -82,9 +82,9 @@ const PUENTE = `(() => {
       convertir: { fase: "lista", calidad: "auto", cancelando: false, docs: F.docs, destino: "C:\\\\Users\\\\Demo\\\\Articulos", destino_corto: "Demo › Articulos" },
       biblioteca: { resumen: { docs: 32, paginas: 4686, sin_datos: 4 }, ocupada: false, avance: "", error: "" },
       verificar: { ruta: "C:\\\\demo\\\\Capitulo_3.docx", nombre: "Capitulo_3.docx", ocupada: false, avance: "", error: "", res: {
-        resumen: { total: 3, bien: 1, mirar: 1, nada: 1 },
+        resumen: { total: 3, bien: 1, mal: 1, ojo: 0, nada: 1 },
         textuales: [
-          { estado: "texto", rotulo: "Texto distinto", grupo: "mal", texto: "de los mártires tiene una relación ambigua con el dolor", cita: "(Han, 2022, p. 19)", nota: "En la obra, p. 19:", libro: "de los mártires tiene una relación muy íntima con el dolor", distinto: [[35, 42]], distinto_obra: [[35, 45]], corregida: "“de los mártires tiene una relación muy íntima con el dolor” (Han, 2022, p. 19).", fila: { json: "j1", carpeta: "C:\\\\demo\\\\h", md: "C:\\\\demo\\\\h.md", titulo: "La sociedad paliativa", autores: "Han, B.", anio: "2022", pagina: 19, impresa: "19", texto: "La sociedad premoderna de los mártires tiene una relación muy íntima con el dolor.", cita: "(Han, 2022, p. 19)" }, puede_completar: false, orden: 0 },
+          { estado: "texto", rotulo: "No coincide: el texto es distinto", grupo: "mal", texto: "de los mártires tiene una relación ambigua con el dolor", cita: "(Han, 2022, p. 19)", nota: "En la obra, p. 19:", libro: "de los mártires tiene una relación muy íntima con el dolor", distinto: [[35, 42]], distinto_obra: [[35, 45]], corregida: "“de los mártires tiene una relación muy íntima con el dolor” (Han, 2022, p. 19).", fila: { json: "j1", carpeta: "C:\\\\demo\\\\h", md: "C:\\\\demo\\\\h.md", titulo: "La sociedad paliativa", autores: "Han, B.", anio: "2022", pagina: 19, impresa: "19", texto: "La sociedad premoderna de los mártires tiene una relación muy íntima con el dolor.", cita: "(Han, 2022, p. 19)" }, puede_completar: false, orden: 0 },
           { estado: "sin_obra", rotulo: "No se puede revisar", grupo: "nada", texto: "Los esquemas precoces son estables y duraderos", cita: "(Young, 2013, p. 30)", nota: "El texto está tal cual en «Terapia de esquemas», p. 30, un documento sin autor o año.", libro: "", distinto: [], distinto_obra: [], corregida: "", fila: { json: "j2", carpeta: "C:\\\\demo\\\\y", md: "C:\\\\demo\\\\y.md", titulo: "Terapia de esquemas", autores: "", anio: "", pagina: 30, impresa: "30", texto: "Los esquemas precoces son estables y duraderos.", cita: "([falta el autor], [falta el año], p. 30)" }, puede_completar: true, orden: 1 },
           { estado: "ok", rotulo: "Coincide", grupo: "bien", texto: "La regulación emocional cambia las actitudes políticas", cita: "(Halperin et al., 2013, p. 387)", nota: "", libro: "", distinto: [], distinto_obra: [], corregida: "", fila: { json: "j3", carpeta: "C:\\\\demo\\\\h", md: "C:\\\\demo\\\\h.md", titulo: "Emotion Regulation", autores: "Halperin, E.; Porat, R.; Gross, J.", anio: "2013", pagina: 11, impresa: "387", texto: "La regulación emocional cambia las actitudes políticas.", cita: "(Halperin et al., 2013, p. 387)" }, puede_completar: false, orden: 2 },
         ],
@@ -237,6 +237,34 @@ try {
   revisa("arranque_tardio_sin_ventana_vacia", await js("Boolean(window.__destilarioListo)"));
   revisa("bloquea_window_open", await js("window.open('about:blank') === null"));
 
+  // Barra lateral: el nombre de cada icono sale al pasar el mouse, y solo el de ese icono
+  const raton = (x, y) => P("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+  const visibles = () => js(`[...document.querySelectorAll('#sidebar [data-letrero]')].filter((e) => { const s = getComputedStyle(e, '::after'); return s.display !== 'none' && s.visibility === 'visible' && s.opacity === '1'; }).map((e) => e.dataset.letrero).join('|')`);
+  const letrerosA = async (sel) => {
+    const [x, y] = await js(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`);
+    await raton(x, y);
+    await espera(160);
+    for (let i = 0; i < 8 && !(await visibles()); i++) await espera(60);
+    return visibles();
+  };
+  const ICONOS = [["#tab-convertir", "Convertir"], ["#tab-biblioteca", "Biblioteca"], ["#tab-verificar", "Verificar citas"], ["#tab-historial", "Historial"], ["#tab-ajustes", "Ajustes"]];
+  const desplegada = [await letrerosA("#tab-verificar"), await letrerosA("#btn-sidebar-toggle")];
+  revisa("letrero_desplegada_solo_boton", desplegada.join() === ",Plegar la barra lateral", JSON.stringify(desplegada));
+  await js("document.getElementById('btn-sidebar-toggle').click()");
+  await espera(220);
+  for (const [sel, nombre] of ICONOS) {
+    const visto = await letrerosA(sel);
+    revisa(`letrero_${sel.slice(5)}`, visto === nombre, visto);
+  }
+  revisa("letrero_motor", (await letrerosA("#sidebar-motor-pill")) === (await js("document.getElementById('sidebar-motor-txt').textContent")));
+  revisa("letrero_desplegar", (await letrerosA("#btn-sidebar-toggle")) === "Desplegar la barra lateral");
+  await letrerosA("#tab-verificar");
+  revisa("letrero_sin_desborde", await sinDesborde());
+  await captura("00_letrero_claro");
+  await js("document.getElementById('btn-sidebar-toggle').click()");
+  await raton(700, 400);
+  await espera(220);
+
   // 1. Convertir: seleccionar documento listo y leer hoja
   await js("document.querySelector('[data-doc-id=\"1\"]').click()");
   await espera(120);
@@ -275,6 +303,7 @@ try {
   await espera(100);
   revisa("verificar_tarjetas_y_botones", await js("document.querySelectorAll('.ver-card').length === 3 && !document.getElementById('btn-ver-revisar').classList.contains('oculto')"));
   revisa("verificar_completar_inline", await js("Boolean(document.querySelector('[data-vac=\"meta\"]'))"));
+  revisa("verificar_dice_no_coincide", await js("document.getElementById('ver-status').textContent === '3 citas textuales: 1 coincide, 1 no coincide, 1 sin obra con que comparar.' && document.querySelector('.ver-card.g-mal .ver-badge').textContent.startsWith('No coincide')"));
   await captura("04_verificar_claro");
 
   // Editar autor y año directo desde Verificar -> dispara re-revisar
@@ -308,6 +337,7 @@ try {
   await js("document.getElementById('tab-convertir').click()");
   await espera(120);
   revisa("modo_compacto_sin_desborde", await sinDesborde());
+  revisa("letrero_compacto", (await letrerosA("#tab-historial")) === "Historial" && (await sinDesborde()));
   await captura("07_compacto_oscuro");
 
   revisa("cero_guiones_largos_ni_medios", await js("!/[—–]/.test(document.body.innerText)"));

@@ -223,7 +223,7 @@ async def prueba_verificar_citas(tmp):
     (tmp / "malo.docx").write_bytes(b"esto no es un zip")
     async with cliente(mundo(tmp), tmp) as c:
         r = await pedir(c, "verificar_citas", ruta=str(escrito))
-        assert (r["citas_textuales"], r["coinciden"], r["por_revisar"], r["por_corregir"]) == (2, 1, 1, 0), r
+        assert (r["citas_textuales"], r["coinciden"], r["por_revisar"], r["por_corregir"]) == (2, 1, 0, 1), r
         assert "## Coinciden" in r["informe"] and "mi escrito ñ.md" in r["informe"], r
         await error(c, "verificar_citas", "absoluta", ruta="mi escrito ñ.md")
         await error(c, "verificar_citas", "No existe", ruta=str(tmp / "no.docx"))

@@ -277,6 +277,11 @@
 
   function renderMotor() {
     renderMotorBanner();
+    renderEstadoMotor();
+    $("sidebar-motor-pill").dataset.letrero = $("sidebar-motor-txt").textContent;
+  }
+
+  function renderEstadoMotor() {
     const m = state.motor;
     const dot = $("sidebar-motor-dot");
     const txt = $("sidebar-motor-txt");
@@ -309,6 +314,14 @@
       dot.className = "dot dot-err";
       txt.textContent = "Motor no encontrado";
     }
+  }
+
+  function rotularPlegado(plegada) {
+    const btn = $("btn-sidebar-toggle");
+    const texto = plegada ? "Desplegar la barra lateral" : "Plegar la barra lateral";
+    btn.setAttribute("aria-expanded", String(!plegada));
+    btn.setAttribute("aria-label", texto);
+    btn.dataset.letrero = texto;
   }
 
   // ---------------- Render: 1. Convertir ----------------
@@ -940,7 +953,9 @@
       if (!r.total) {
         st.textContent = "No encontré citas textuales con su cita en este escrito.";
       } else {
-        let s = `${r.total} cita${r.total === 1 ? "" : "s"} textual${r.total === 1 ? "" : "es"}: ${r.bien} coincide${r.bien === 1 ? "" : "n"}, ${r.mirar} por mirar`;
+        let s = `${r.total} cita${r.total === 1 ? "" : "s"} textual${r.total === 1 ? "" : "es"}: ${r.bien} coincide${r.bien === 1 ? "" : "n"}`;
+        if (r.mal) s += `, ${r.mal} no coincide${r.mal === 1 ? "" : "n"}`;
+        if (r.ojo) s += `, ${r.ojo} por completar o comprobar`;
         if (r.nada) s += `, ${r.nada} sin obra con que comparar.`;
         else s += ".";
         st.textContent = s;
@@ -974,15 +989,15 @@
     }
 
     let lista = v.res.textuales || [];
-    if (state.verFiltro === "mirar") {
+    if (state.verFiltro === "corregir") {
       lista = lista.filter((r) => r.grupo === "mal" || r.grupo === "ojo");
     }
     const aparte = lista.filter((r) => r.estado === "comillas");
     const principales = lista.filter((r) => r.estado !== "comillas");
 
     let html = "";
-    if (!principales.length && state.verFiltro === "mirar") {
-      html += '<div class="empty-state"><h2>Nada por mirar</h2><p>Todas las citas comparables coinciden con tus fuentes.</p></div>';
+    if (!principales.length && state.verFiltro === "corregir") {
+      html += '<div class="empty-state"><h2>Nada por corregir</h2><p>Todas las citas comparables coinciden con tus fuentes.</p></div>';
     } else {
       html += `<div class="result-list">${principales.map((r, idx) => {
         const citaHtml = r.cita ? ` <span class="passage-ctx">${esc(r.cita)}</span>` : "";
@@ -1451,7 +1466,7 @@
       const sb = $("sidebar");
       document.documentElement.classList.remove("sb-collapsed-init");
       const plegada = sb.classList.toggle("collapsed");
-      $("btn-sidebar-toggle").setAttribute("aria-expanded", String(!plegada));
+      rotularPlegado(plegada);
       try { localStorage.setItem("destilario_sidebar_plegada", plegada ? "1" : "0"); } catch (_) {}
     };
 
@@ -1825,7 +1840,7 @@
     aplicarTema(snap.tema_efectivo || "claro");
     if (localStorage.getItem("destilario_sidebar_plegada") === "1") {
       $("sidebar").classList.add("collapsed");
-      $("btn-sidebar-toggle").setAttribute("aria-expanded", "false");
+      rotularPlegado(true);
     }
     document.documentElement.classList.remove("sb-collapsed-init");
 

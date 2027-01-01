@@ -361,6 +361,45 @@ html.sb-collapsed-init .sidebar .sidebar-motor-pill {
 .dot-err { background: var(--rojo); }
 .dot-muted { background: var(--gris); }
 
+/* Letrero con el nombre de cada icono: el "title" del navegador no se ve en la ventana de la app.
+   Con la barra desplegada el nombre ya está escrito, así que solo lo lleva el botón de plegar. */
+.sidebar { --letrero: none; }
+.sidebar.collapsed,
+html.sb-collapsed-init .sidebar { --letrero: block; }
+
+.sidebar [data-letrero] { position: relative; }
+
+.sidebar [data-letrero]::after {
+  content: attr(data-letrero);
+  display: var(--letrero);
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 50;
+  padding: 5px 10px;
+  border-radius: 7px;
+  background: var(--tinta);
+  color: var(--fondo);
+  box-shadow: var(--sombra-card);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  visibility: hidden;
+  opacity: 0;
+  transition: opacity 100ms ease;
+}
+
+.sidebar .sidebar-toggle::after { display: block; }
+
+.sidebar [data-letrero]:hover::after,
+.sidebar [data-letrero]:focus-visible::after {
+  visibility: visible;
+  opacity: 1;
+}
+
 /* ---------------- Área principal ---------------- */
 .main-area {
   flex: 1;
@@ -1642,7 +1681,7 @@ html.sb-collapsed-init .sidebar .sidebar-motor-pill {
 }
 
 @media (max-width: 720px) {
-  .sidebar { width: 64px; }
+  .sidebar { width: 64px; --letrero: block; }
   .sidebar .sidebar-lbl { display: none; }
   .sidebar .nav-item { justify-content: center; padding: 10px 0; }
   .sidebar .sidebar-brand-row { flex-direction: column; gap: 6px; padding: 2px 0 10px 0; }

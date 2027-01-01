@@ -197,7 +197,7 @@ def prueba_informe_exportable(tmp):
     res = ver(tmp, f"Dice que “{INTIMA}” (Han, 2022, p. 91). Y también “{INTIMA}” (Han, 2022, p. 19).")
     md = V.formatear_informe(res, "capitulo.docx")
     assert "# Informe de verificación de citas: capitulo.docx" in md
-    assert "## Por revisar" in md and "## Coinciden" in md
+    assert "## No coinciden" in md and "1 no coinciden" in md and "## Coinciden" in md
     assert "Cita sugerida:" in md and "(Han, 2022, p. 19)" in md
     assert "—" not in md and "–" not in md
 
